@@ -14,8 +14,7 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"],
-      "@aurafit/shared": ["../../packages/shared/src/index.ts"]
+      "@/*": ["./*"]
     }
   },
   "include": [
