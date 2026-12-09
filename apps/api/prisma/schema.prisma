@@ -1,0 +1,325 @@
+// AuraFit database schema. Design: "Data model" section of docs/SPEC.md.
+// Rules not expressible here (CHECK constraints) live in the migration SQL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Unit {
+  KG
+  LB
+}
+
+enum Theme {
+  LIGHT
+  DARK
+}
+
+enum ExerciseType {
+  WEIGHT_REPS
+  BODYWEIGHT_REPS
+  DURATION
+  DISTANCE_TIME
+}
+
+enum Equipment {
+  BARBELL
+  DUMBBELL
+  CABLE
+  MACHINE
+  SMITH_MACHINE
+  KETTLEBELL
+  BAND
+  BODYWEIGHT
+  CARDIO_MACHINE
+  OTHER
+}
+
+enum MuscleRole {
+  PRIMARY
+  SECONDARY
+}
+
+enum WorkoutStatus {
+  IN_PROGRESS
+  COMPLETED
+  DISCARDED
+}
+
+enum SetType {
+  WARMUP
+  WORKING
+  DROP
+}
+
+enum PersonalRecordType {
+  MAX_WEIGHT
+  E1RM
+  MAX_REPS_AT_WEIGHT
+  SET_VOLUME
+}
+
+enum SecurityEventType {
+  LOGIN
+  LOGIN_FAILED
+  PASSWORD_CHANGED
+  ACCOUNT_DELETED
+  ROLE_CHANGED
+  ACCOUNT_SUSPENDED
+  ACCOUNT_UNSUSPENDED
+}
+
+// ─── Accounts ──────────────────────────────────────────────────────────────
+// Better Auth adds Session, Account and Verification in phase 3.
+
+model User {
+  id            String     @id @default(cuid())
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  role          Role       @default(USER)
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  settings          UserSettings?
+  exercises         Exercise[]
+  routines          Routine[]
+  workouts          Workout[]
+  personalRecords   PersonalRecord[]
+  bodyWeightEntries BodyWeightEntry[]
+  securityEvents    SecurityEvent[]
+}
+
+model UserSettings {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  unit               Unit     @default(KG)
+  defaultIncrementKg Decimal  @default(2.5) @db.Decimal(5, 2)
+  defaultRestSeconds Int      @default(120)
+  theme              Theme    @default(LIGHT)
+  timezone           String   @default("UTC") // IANA name, e.g. "Asia/Dhaka"
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Exercise library ──────────────────────────────────────────────────────
+
+model MuscleGroup {
+  id   String @id @default(cuid())
+  name String @unique
+
+  exercises ExerciseMuscle[]
+}
+
+model Exercise {
+  id           String       @id @default(cuid())
+  name         String
+  type         ExerciseType
+  equipment    Equipment
+  instructions String?
+  ownerId      String? // null = shared library exercise
+  archivedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  owner            User?             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  muscles          ExerciseMuscle[]
+  routineExercises RoutineExercise[]
+  workoutExercises WorkoutExercise[]
+  personalRecords  PersonalRecord[]
+
+  // A user's custom exercise names are unique per user...
+  @@unique([ownerId, name])
+  // ...and shared names are unique too (NULL owners never collide in the rule above).
+  @@unique([name], map: "Exercise_shared_name_key", where: raw("\"ownerId\" IS NULL"))
+}
+
+model ExerciseMuscle {
+  exerciseId    String
+  muscleGroupId String
+  role          MuscleRole
+
+  exercise    Exercise    @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  muscleGroup MuscleGroup @relation(fields: [muscleGroupId], references: [id], onDelete: Restrict)
+
+  @@id([exerciseId, muscleGroupId])
+  @@index([muscleGroupId])
+}
+
+// ─── Routines (the plan) ───────────────────────────────────────────────────
+
+model Routine {
+  id         String    @id @default(cuid())
+  userId     String? // null only for starter templates
+  name       String
+  notes      String?
+  position   Int       @default(0)
+  isTemplate Boolean   @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user      User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises RoutineExercise[]
+  workouts  Workout[]
+
+  @@index([userId])
+}
+
+model RoutineExercise {
+  id          String  @id @default(cuid())
+  routineId   String
+  exerciseId  String
+  position    Int
+  targetSets  Int
+  repMin      Int
+  repMax      Int
+  incrementKg Decimal @db.Decimal(5, 2)
+  restSeconds Int
+  notes       String?
+
+  routine  Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([routineId, position])
+  @@index([exerciseId])
+}
+
+// ─── Workouts (what actually happened) ─────────────────────────────────────
+
+model Workout {
+  id         String        @id @default(cuid())
+  userId     String
+  routineId  String?
+  name       String
+  status     WorkoutStatus @default(IN_PROGRESS)
+  startedAt  DateTime      @default(now())
+  finishedAt DateTime?
+  notes      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routine   Routine?          @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  exercises WorkoutExercise[]
+
+  // At most one IN_PROGRESS workout per user, enforced by the database.
+  @@unique([userId], map: "Workout_one_in_progress_per_user", where: raw("status = 'IN_PROGRESS'"))
+  @@index([userId, startedAt])
+  @@index([routineId])
+}
+
+model WorkoutExercise {
+  id             String  @id @default(cuid())
+  workoutId      String
+  exerciseId     String
+  position       Int
+  // Copy of the routine targets at start: { sets, repMin, repMax, incrementKg, restSeconds }.
+  // null for exercises added to an empty workout without targets.
+  targetSnapshot Json?
+  notes          String?
+
+  workout  Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  // Blocks deleting an exercise that is used in history (archive it instead).
+  // The init migration makes this FK DEFERRABLE INITIALLY DEFERRED so deleting a
+  // user can cascade through both their workouts and their custom exercises.
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: NoAction)
+  sets     SetLog[]
+
+  @@index([workoutId, position])
+  @@index([exerciseId])
+}
+
+model SetLog {
+  id                String    @id @default(cuid())
+  workoutExerciseId String
+  position          Int
+  setType           SetType   @default(WORKING)
+  weightKg          Decimal?  @db.Decimal(6, 2)
+  reps              Int?
+  durationSeconds   Int?
+  distanceMeters    Int?
+  rpe               Decimal?  @db.Decimal(3, 1)
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  workoutExercise WorkoutExercise  @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  personalRecords PersonalRecord[]
+
+  @@index([workoutExerciseId, position])
+}
+
+model PersonalRecord {
+  id         String             @id @default(cuid())
+  userId     String
+  exerciseId String
+  type       PersonalRecordType
+  value      Decimal            @db.Decimal(10, 2)
+  // The weight the record was set at (needed for MAX_REPS_AT_WEIGHT).
+  weightKg   Decimal?           @db.Decimal(6, 2)
+  setLogId   String
+  achievedAt DateTime
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  setLog   SetLog   @relation(fields: [setLogId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exerciseId])
+  @@index([userId, achievedAt])
+  @@index([setLogId])
+}
+
+// ─── Body weight and security ──────────────────────────────────────────────
+
+model BodyWeightEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  weightKg  Decimal  @db.Decimal(5, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model SecurityEvent {
+  id        String            @id @default(cuid())
+  // Nullable: failed logins may have no user, and ACCOUNT_DELETED must outlive the user.
+  userId    String?
+  type      SecurityEventType
+  ip        String?
+  userAgent String?
+  createdAt DateTime          @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}

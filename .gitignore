@@ -28,3 +28,6 @@ npm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# generated Prisma client (rebuilt by `npm install` / `npm run db:generate`)
+apps/api/src/generated/
