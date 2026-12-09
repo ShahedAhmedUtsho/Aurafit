@@ -334,15 +334,17 @@ model SetLog {
 }
 
 model PersonalRecord {
-  id         String             @id @default(cuid())
-  userId     String
-  exerciseId String
-  type       PersonalRecordType
-  value      Decimal            @db.Decimal(10, 2)
+  id            String             @id @default(cuid())
+  userId        String
+  exerciseId    String
+  type          PersonalRecordType
+  value         Decimal            @db.Decimal(10, 2)
   // The weight the record was set at (needed for MAX_REPS_AT_WEIGHT).
-  weightKg   Decimal?           @db.Decimal(6, 2)
-  setLogId   String
-  achievedAt DateTime
+  weightKg      Decimal?           @db.Decimal(6, 2)
+  // The best value before this record. Null means this was the first (baseline).
+  previousValue Decimal?           @db.Decimal(10, 2)
+  setLogId      String
+  achievedAt    DateTime
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)

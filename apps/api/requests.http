@@ -195,6 +195,80 @@ Origin: {{origin}}
 POST {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID/restore
 Origin: {{origin}}
 
+# ─── Workouts ───────────────────────────────────────────────────────────────
+
+### Start a workout from a routine (or send {} for an empty one).
+### If one is already in progress you get that one back (200 instead of 201).
+POST {{baseUrl}}/api/v1/workouts/start
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "routineId": "PASTE_ROUTINE_ID" }
+
+### The workout in progress, with "last time" and the suggestion per exercise (data: null if none)
+GET {{baseUrl}}/api/v1/workouts/active
+
+### Add an exercise on the fly
+POST {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "exerciseId": "PASTE_EXERCISE_ID" }
+
+### Reorder exercises (every workout exercise id, once)
+PUT {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises/order
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "workoutExerciseIds": ["PASTE_WE_ID_1", "PASTE_WE_ID_2"] }
+
+### Remove an exercise (and its sets)
+DELETE {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises/PASTE_WE_ID
+Origin: {{origin}}
+
+### Log a set (saved immediately). setType: WARMUP | WORKING | DROP; rpe optional (1–10, steps of 0.5)
+POST {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises/PASTE_WE_ID/sets
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "weightKg": 62.5, "reps": 8, "rpe": 8 }
+
+### Edit a set (also works on a finished workout; records are rebuilt)
+PATCH {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises/PASTE_WE_ID/sets/PASTE_SET_ID
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "reps": 9 }
+
+### Delete a set
+DELETE {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/exercises/PASTE_WE_ID/sets/PASTE_SET_ID
+Origin: {{origin}}
+
+### Finish: summary + new personal records
+POST {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/finish
+Origin: {{origin}}
+
+### Discard the workout in progress
+POST {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID/discard
+Origin: {{origin}}
+
+### History (finished workouts, newest first). from/to: YYYY-MM-DD (whole day, UTC) or ISO date-time
+GET {{baseUrl}}/api/v1/workouts?page=1&limit=20&from=2026-11-01&to=2026-12-31
+
+### One workout with its summary
+GET {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID
+
+### Fix a finished workout's name, notes or times
+PATCH {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "name": "Morning push", "notes": "Felt strong" }
+
+### Delete a workout for good (records are rebuilt)
+DELETE {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID
+Origin: {{origin}}
+
 # ─── Admin only (403 for normal users) ──────────────────────────────────────
 
 ### Create a shared exercise

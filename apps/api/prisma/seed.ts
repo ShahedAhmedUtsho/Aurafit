@@ -12,8 +12,9 @@
 import { PASSWORD_MIN_LENGTH } from "@aurafit/shared";
 import { hashPassword } from "better-auth/crypto";
 import type { Prisma } from "../src/generated/prisma/client.js";
-import type { PersonalRecordType } from "../src/generated/prisma/enums.js";
 import { prisma } from "../src/lib/prisma.js";
+import { recomputePersonalRecords } from "../src/services/personalRecord.service.js";
+import { suggestNext, type EngineSession } from "../src/services/progression.service.js";
 import { EXERCISES, MUSCLE_GROUPS } from "./seed-data/exercises.js";
 import { TEMPLATES, type TemplateSeed } from "./seed-data/templates.js";
 
@@ -176,49 +177,28 @@ interface DemoSet {
   completedAt: Date;
 }
 
-/** PR history: a row each time a working set beats the previous best of that type. */
-function computePersonalRecords(
-  sets: { id: string; exerciseId: string; weightKg: number; reps: number; completedAt: Date }[],
-) {
-  const records: {
-    exerciseId: string;
-    type: PersonalRecordType;
-    value: number;
-    weightKg: number | null;
-    setLogId: string;
-    achievedAt: Date;
-  }[] = [];
-  const best = new Map<string, number>(); // key: exerciseId|type[|weight]
-
-  const beat = (key: string, value: number) => {
-    const previous = best.get(key);
-    if (previous !== undefined && value <= previous) return false;
-    best.set(key, value);
-    return true;
+/** The same snapshot shape the API stores when a workout starts from a routine. */
+function snapshot(
+  target: TemplateSeed["exercises"][number],
+  past: EngineSession[],
+): Prisma.InputJsonValue {
+  const exercise = required(
+    EXERCISES.find((e) => e.name === target.exercise),
+    `exercise ${target.exercise}`,
+  );
+  const targets = {
+    sets: target.sets,
+    repMin: target.repMin,
+    repMax: target.repMax,
+    incrementKg: target.incrementKg,
+    restSeconds: target.restSeconds,
+    notes: null,
+    source: "routine" as const,
   };
-
-  for (const s of [...sets].sort((a, b) => a.completedAt.getTime() - b.completedAt.getTime())) {
-    if (s.reps < 1) continue;
-    const base = { exerciseId: s.exerciseId, setLogId: s.id, achievedAt: s.completedAt };
-    if (beat(`${s.exerciseId}|REPS|${s.weightKg}`, s.reps)) {
-      records.push({ ...base, type: "MAX_REPS_AT_WEIGHT", value: s.reps, weightKg: s.weightKg });
-    }
-    if (s.weightKg <= 0) continue; // bodyweight-only: reps PR only
-    if (beat(`${s.exerciseId}|MAX_WEIGHT`, s.weightKg)) {
-      records.push({ ...base, type: "MAX_WEIGHT", value: s.weightKg, weightKg: s.weightKg });
-    }
-    if (s.reps <= 12) {
-      const e1rm = round2(s.weightKg * (1 + s.reps / 30)); // Epley, 1–12 reps only
-      if (beat(`${s.exerciseId}|E1RM`, e1rm)) {
-        records.push({ ...base, type: "E1RM", value: e1rm, weightKg: s.weightKg });
-      }
-    }
-    const volume = round2(s.weightKg * s.reps);
-    if (beat(`${s.exerciseId}|VOLUME`, volume)) {
-      records.push({ ...base, type: "SET_VOLUME", value: volume, weightKg: s.weightKg });
-    }
-  }
-  return records;
+  return {
+    ...targets,
+    suggestion: { ...suggestNext({ type: exercise.type, targets, history: past }) },
+  };
 }
 
 /**
@@ -300,7 +280,9 @@ async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>, passwordHa
   firstMonday.setUTCDate(today.getUTCDate() - daysSinceMonday - DEMO_WEEKS * 7);
 
   const progress = new Map<string, ProgressState>();
-  const allSets: Parameters<typeof computePersonalRecords>[0] = [];
+  // Each exercise's past sessions, newest first, for the suggestion stored in the snapshot.
+  const history = new Map<string, EngineSession[]>();
+  let setCount = 0;
   let workoutCount = 0;
 
   for (let week = 0; week < DEMO_WEEKS; week++) {
@@ -356,7 +338,7 @@ async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>, passwordHa
         return { target, position, sets };
       });
 
-      const workout = await tx.workout.create({
+      await tx.workout.create({
         data: {
           userId: user.id,
           routineId: routine.id,
@@ -369,40 +351,27 @@ async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>, passwordHa
             create: exercises.map(({ target, position, sets }) => ({
               exerciseId: required(exerciseIds.get(target.exercise), target.exercise),
               position,
-              targetSnapshot: {
-                sets: target.sets,
-                repMin: target.repMin,
-                repMax: target.repMax,
-                incrementKg: target.incrementKg,
-                restSeconds: target.restSeconds,
-              },
+              targetSnapshot: snapshot(target, history.get(target.exercise) ?? []),
               sets: { create: sets.map((s, setPosition) => ({ ...s, position: setPosition })) },
             })),
           },
         },
-        include: { exercises: { include: { sets: true } } },
       });
       workoutCount++;
 
-      for (const we of workout.exercises) {
-        for (const s of we.sets) {
-          if (s.setType !== "WORKING" || s.reps === null || s.completedAt === null) continue;
-          allSets.push({
-            id: s.id,
-            exerciseId: we.exerciseId,
-            weightKg: Number(s.weightKg ?? 0),
-            reps: s.reps,
-            completedAt: s.completedAt,
-          });
-        }
+      for (const { target, sets } of exercises) {
+        const session: EngineSession = {
+          sets: sets.map((set) => ({ ...set, durationSeconds: null, completed: true })),
+        };
+        history.set(target.exercise, [session, ...(history.get(target.exercise) ?? [])]);
+        setCount += sets.filter((set) => set.setType === "WORKING").length;
       }
     }
   }
 
-  const records = computePersonalRecords(allSets);
-  await tx.personalRecord.createMany({
-    data: records.map((r) => ({ ...r, userId: user.id })),
-  });
+  // Records come from the same engine the API uses.
+  await recomputePersonalRecords(tx, user.id, [...exerciseIds.values()]);
+  const prs = await tx.personalRecord.count({ where: { userId: user.id } });
 
   // Body weight twice a week with a gentle downward trend.
   const bodyWeights = [];
@@ -422,8 +391,8 @@ async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>, passwordHa
 
   return {
     workouts: workoutCount,
-    sets: allSets.length,
-    prs: records.length,
+    sets: setCount,
+    prs,
     bodyWeights: bodyWeights.length,
   };
 }
