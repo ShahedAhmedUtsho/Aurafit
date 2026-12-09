@@ -84,7 +84,7 @@ export function AppShell({ initialMe, children }: { initialMe: MeData; children:
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden">
         <Link
           href="/home"
-          className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex min-h-11 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Logo className="text-base" />
         </Link>

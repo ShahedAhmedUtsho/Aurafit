@@ -11,7 +11,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
           <Link
             href="/"
-            className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex min-h-11 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Logo />
           </Link>
@@ -54,13 +54,22 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             </p>
           </div>
           <nav aria-label="Legal" className="flex gap-6 text-sm text-muted-foreground">
-            <Link href="/login" className="hover:text-foreground sm:hidden">
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:hidden"
+            >
               Log in
             </Link>
-            <Link href="/privacy" className="hover:text-foreground">
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-11 items-center rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               Privacy
             </Link>
-            <Link href="/terms" className="hover:text-foreground">
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 items-center rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               Terms
             </Link>
           </nav>

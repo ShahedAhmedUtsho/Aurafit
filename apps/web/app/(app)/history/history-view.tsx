@@ -39,8 +39,12 @@ export function HistoryView() {
       }
     >
       <TabsList className="mb-4">
-        <TabsTrigger value="list">List</TabsTrigger>
-        <TabsTrigger value="calendar">Calendar</TabsTrigger>
+        <TabsTrigger value="list" className="px-4">
+          List
+        </TabsTrigger>
+        <TabsTrigger value="calendar" className="px-4">
+          Calendar
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="list">
         <WorkoutList />

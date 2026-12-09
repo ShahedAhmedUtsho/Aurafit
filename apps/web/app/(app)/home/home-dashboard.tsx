@@ -205,7 +205,7 @@ function ThisWeekCard() {
         </p>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <ol className="grid grid-cols-7 gap-1.5" aria-label="Days this week">
+        <ol className="grid grid-cols-7 gap-0.5 sm:gap-1.5" aria-label="Days this week">
           {days.map((date, i) => {
             const workouts = byDate.get(date) ?? [];
             const done = workouts.length > 0;
@@ -408,7 +408,10 @@ function TotalsCard() {
         <h2 id="totals-title" className="text-lg font-semibold">
           Totals
         </h2>
-        <Link href="/history" className="text-sm font-medium text-primary hover:underline">
+        <Link
+          href="/history"
+          className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           See all workouts
         </Link>
       </div>

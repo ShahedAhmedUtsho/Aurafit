@@ -4,6 +4,21 @@ import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 
 const SAFE_REQUEST_ID = /^[\w-]{1,64}$/;
+const SENSITIVE_QUERY_KEYS = new Set(["token", "code", "password"]);
+
+/**
+ * The URL as it may be logged. Auth links carry secrets (the email verification
+ * token in the query, the password reset token in the path), so those are redacted.
+ */
+export function safeUrl(url: string): string {
+  const parsed = new URL(url, "http://log.invalid");
+  const path = parsed.pathname.replace(/(\/reset-password\/)[^/]+/, "$1[Redacted]");
+  for (const key of [...parsed.searchParams.keys()]) {
+    if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) parsed.searchParams.set(key, "[Redacted]");
+  }
+  const query = parsed.searchParams.toString();
+  return query ? `${path}?${query}` : path;
+}
 
 /** Reuse a well-formed incoming X-Request-Id (e.g. from a proxy), otherwise generate one. */
 function requestId(req: IncomingMessage, res: ServerResponse) {
@@ -26,7 +41,7 @@ export function createRequestLogger(logger: Logger) {
       req: (req: { id: string; method: string; url: string }) => ({
         id: req.id,
         method: req.method,
-        url: req.url,
+        url: safeUrl(req.url),
       }),
       res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
     },

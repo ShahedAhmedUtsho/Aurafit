@@ -2,7 +2,7 @@
 
 import type { ExerciseDto } from "@aurafit/shared";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ExerciseBrowser } from "@/components/exercises/exercise-browser";
 import { ExerciseFormSheet } from "@/components/exercises/exercise-form-sheet";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export function ExercisePickerSheet({
   selectedCounts,
   totalSelected,
   full,
+  fallbackFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,7 +35,13 @@ export function ExercisePickerSheet({
   totalSelected: number;
   /** The routine already has the maximum number of exercises. */
   full: boolean;
+  /**
+   * Where focus goes on close if the button that opened the sheet is gone (the
+   * "add your first exercise" button disappears once something is added).
+   */
+  fallbackFocus?: () => HTMLElement | null | undefined;
 }) {
+  const opener = useRef<Element | null>(null);
   const [creating, setCreating] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
@@ -50,7 +57,20 @@ export function ExercisePickerSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+        <SheetContent
+          side="right"
+          className="w-full gap-0 sm:max-w-lg"
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current?.isConnected) return;
+            const target = fallbackFocus?.();
+            if (!target) return;
+            event.preventDefault();
+            target.focus();
+          }}
+        >
           <SheetHeader className="border-b pr-12">
             <SheetTitle className="text-lg">Add exercises</SheetTitle>
             <SheetDescription>

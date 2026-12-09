@@ -133,7 +133,7 @@ export function LoginForm({ next, suspended }: { next: string; suspended: boolea
           action={
             <Link
               href="/forgot-password"
-              className="text-sm font-medium text-primary hover:underline"
+              className="-my-3 inline-flex min-h-11 items-center rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               Forgot password?
             </Link>

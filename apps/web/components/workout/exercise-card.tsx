@@ -16,7 +16,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -114,12 +114,34 @@ export function ExerciseCard({
   const effectiveOpen: Open =
     open ?? (current && planned[0] ? { kind: "planned", key: planned[0].key } : { kind: "none" });
 
+  // Completing, saving or removing a set replaces the editor that had focus. For
+  // keyboard users, focus then moves to the next set's first field (or "Add set")
+  // instead of falling back to the top of the page. Not for taps: focusing an
+  // input would pop up the phone keyboard.
+  const setsRef = useRef<HTMLOListElement>(null);
+  const addSetRef = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  const keepKeyboardFocus = () => {
+    const active = document.activeElement;
+    refocus.current = Boolean(
+      active && setsRef.current?.contains(active) && active.matches(":focus-visible"),
+    );
+  };
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const next =
+      setsRef.current?.querySelector<HTMLElement>("input:not([disabled])") ?? addSetRef.current;
+    next?.focus();
+  });
+
   const savePlanned = (next: PlannedSet[]) =>
     setPlanned(workoutId, exercise.id, next, exercise.sets.length);
 
   // ─── Actions ───────────────────────────────────────────────────────────────
   const complete = (row: PlannedSet) => {
     primeAlertSound();
+    keepKeyboardFocus();
     completeSet.mutate({ workoutId, exercise, row, plannedBefore: planned });
     startRest(restSeconds, info.name);
     setOpen(null); // move on to the next planned set
@@ -142,6 +164,7 @@ export function ExerciseCard({
 
   const saveLogged = (set: SetDto) => {
     if (!editValues) return;
+    keepKeyboardFocus();
     updateSet.mutate({
       workoutId,
       weId: exercise.id,
@@ -153,6 +176,7 @@ export function ExerciseCard({
   };
 
   const removeLogged = (set: SetDto) => {
+    keepKeyboardFocus();
     deleteSet.mutate({ workoutId, weId: exercise.id, setId: set.id });
     setOpen(null);
   };
@@ -316,7 +340,7 @@ export function ExerciseCard({
         ) : null}
 
         {/* Sets */}
-        <ol className="grid gap-2" aria-label={`Sets for ${info.name}`}>
+        <ol ref={setsRef} className="grid gap-2" aria-label={`Sets for ${info.name}`}>
           {logged.map((set, i) => {
             const badge = badges[i]!;
             const isOpen = effectiveOpen.kind === "logged" && effectiveOpen.id === set.id;
@@ -365,6 +389,7 @@ export function ExerciseCard({
                     mode="plan"
                     onSubmit={() => complete(row)}
                     onDelete={() => {
+                      keepKeyboardFocus();
                       savePlanned(planned.filter((r) => r.key !== row.key));
                       setOpen(null);
                     }}
@@ -383,7 +408,13 @@ export function ExerciseCard({
           })}
         </ol>
 
-        <Button type="button" variant="outline" className="border-dashed" onClick={addPlanned}>
+        <Button
+          ref={addSetRef}
+          type="button"
+          variant="outline"
+          className="border-dashed"
+          onClick={addPlanned}
+        >
           <Plus data-icon="inline-start" aria-hidden="true" />
           Add set
         </Button>

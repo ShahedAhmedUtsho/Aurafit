@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { createLogger } from "../src/lib/logger.js";
+import { safeUrl } from "../src/middleware/requestLogger.js";
 
 describe("CORS", () => {
   it("allows the configured FRONTEND_URL with credentials", async () => {
@@ -71,6 +72,16 @@ describe("logging", () => {
     expect(output).toContain('"statusCode":200');
     expect(output).not.toContain("super-secret-session-token");
     expect(output).not.toContain("super-secret-bearer-token");
+  });
+
+  it("redacts tokens in logged URLs (email verification and password reset links)", () => {
+    expect(safeUrl("/api/v1/auth/verify-email?token=abc.def&callbackURL=%2Fhome")).toBe(
+      "/api/v1/auth/verify-email?token=%5BRedacted%5D&callbackURL=%2Fhome",
+    );
+    expect(safeUrl("/api/v1/auth/reset-password/s3cr3t?callbackURL=%2Freset")).toBe(
+      "/api/v1/auth/reset-password/[Redacted]?callbackURL=%2Freset",
+    );
+    expect(safeUrl("/api/v1/workouts?page=2&limit=10")).toBe("/api/v1/workouts?page=2&limit=10");
   });
 
   it("redacts passwords and tokens in any logged object", () => {

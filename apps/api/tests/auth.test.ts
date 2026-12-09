@@ -375,6 +375,17 @@ describe("DELETE /api/v1/me", () => {
     expect(await prisma.user.findUnique({ where: { id: user.id } })).not.toBeNull();
   });
 
+  it("allows 5 password attempts per 10 minutes, then 429 even with the right password", async () => {
+    const { client, creds, user } = await signUpVerifiedUser(app);
+    for (let i = 0; i < 5; i++) {
+      const wrong = await client.delete("/api/v1/me").send({ password: `wrong-guess-${i}` });
+      expect(wrong.status).toBe(403);
+    }
+    const blocked = await client.delete("/api/v1/me").send({ password: creds.password });
+    expect(blocked.status).toBe(429);
+    expect(await prisma.user.findUnique({ where: { id: user.id } })).not.toBeNull();
+  });
+
   it("deletes the account and all its data, keeps an anonymous ACCOUNT_DELETED event", async () => {
     const { client, creds, user } = await signUpVerifiedUser(app);
     await prisma.workout.create({

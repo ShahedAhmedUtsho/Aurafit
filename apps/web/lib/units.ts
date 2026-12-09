@@ -19,10 +19,6 @@ export function toKg(value: number, unit: WeightUnit): number {
 
 export const unitLabel = (unit: WeightUnit) => (unit === "KG" ? "kg" : "lb");
 
-export function formatWeight(kg: number, unit: WeightUnit): string {
-  return `${fromKg(kg, unit)} ${unitLabel(unit)}`;
-}
-
 /**
  * For the workout screen: kg to 2 decimals, lb to 1 (105.0 lb, not 105.01).
  * Round-tripping a shown lb value through toKg gives the same value back.

@@ -60,13 +60,13 @@ export function RoutineBuilder({
   const form = useForm<BuilderValues>({
     resolver: zodResolver(builderSchema),
     defaultValues: initial,
-    mode: "onTouched",
   });
   const { register, handleSubmit, formState, control, getValues, setError, reset } = form;
   const { fields, append, remove, insert, move } = useFieldArray({ control, name: "exercises" });
   const exercises = useWatch({ control, name: "exercises" });
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -232,6 +232,7 @@ export function RoutineBuilder({
             </h2>
             {fields.length > 0 ? (
               <Button
+                ref={addButtonRef}
                 type="button"
                 variant="outline"
                 onClick={() => setPickerOpen(true)}
@@ -311,6 +312,7 @@ export function RoutineBuilder({
         selectedCounts={selectedCounts}
         totalSelected={fields.length}
         full={full}
+        fallbackFocus={() => addButtonRef.current}
       />
 
       <AlertDialog

@@ -2,6 +2,7 @@ import type { MeData, SettingsUpdateInput, UserSettingsData } from "@aurafit/sha
 import { verifyPassword } from "better-auth/crypto";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../utils/AppError.js";
+import { consumeRateLimit } from "./rateLimit.service.js";
 
 /** The current user and their settings. Fields are picked explicitly: no password data. */
 export async function getMe(userId: string): Promise<MeData> {
@@ -87,6 +88,8 @@ interface RequestMeta {
  * The security event is kept without a user id (the user no longer exists).
  */
 export async function deleteAccount(userId: string, password: string, meta: RequestMeta) {
+  // A stolen session must not be usable to guess the password.
+  await consumeRateLimit({ key: `delete-account:${userId}`, max: 5, windowMs: 10 * 60_000 });
   const account = await prisma.account.findFirst({
     where: { userId, providerId: "credential" },
     select: { password: true },

@@ -167,26 +167,44 @@ interface PastSession {
   sets: SetRow[];
 }
 
-/** The user's most recent completed sessions of one exercise, newest first. */
-async function loadHistory(
+/** Enough rows to find the last 2 sessions with working sets (rule 5 needs 2). */
+const HISTORY_ROWS_PER_EXERCISE = 8;
+
+/**
+ * The user's most recent completed sessions of each exercise, newest first.
+ * Two queries for any number of exercises (not two per exercise): the row ids,
+ * picked per exercise with a window function, then the rows with their sets.
+ */
+async function loadHistories(
   db: Db,
   userId: string,
-  exerciseId: string,
+  exerciseIds: string[],
   excludeWorkoutId?: string,
-): Promise<PastSession[]> {
+): Promise<Map<string, PastSession[]>> {
+  const result = new Map<string, PastSession[]>();
+  if (exerciseIds.length === 0) return result;
+
+  const picked = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM (
+      SELECT we.id,
+             ROW_NUMBER() OVER (
+               PARTITION BY we."exerciseId" ORDER BY w."startedAt" DESC, we.position ASC
+             ) AS rn
+        FROM "WorkoutExercise" we
+        JOIN "Workout" w ON w.id = we."workoutId"
+       WHERE w."userId" = ${userId}
+         AND w.status = 'COMPLETED'
+         AND we."exerciseId" IN (${Prisma.join(exerciseIds)})
+         ${excludeWorkoutId ? Prisma.sql`AND w.id <> ${excludeWorkoutId}` : Prisma.empty}
+    ) ranked
+    WHERE rn <= ${HISTORY_ROWS_PER_EXERCISE}`;
+  if (picked.length === 0) return result;
+
   const rows = await db.workoutExercise.findMany({
-    where: {
-      exerciseId,
-      workout: {
-        userId,
-        status: "COMPLETED",
-        ...(excludeWorkoutId ? { id: { not: excludeWorkoutId } } : {}),
-      },
-    },
+    where: { id: { in: picked.map((p) => p.id) }, workout: { userId } },
     orderBy: [{ workout: { startedAt: "desc" } }, { position: "asc" }],
-    // Enough to find the last 2 sessions with working sets (rule 5 needs 2).
-    take: 8,
     select: {
+      exerciseId: true,
       targetSnapshot: true,
       workout: { select: { id: true, startedAt: true } },
       sets: {
@@ -197,8 +215,9 @@ async function loadHistory(
     },
   });
 
-  const sessions: PastSession[] = [];
   for (const row of rows) {
+    const sessions = result.get(row.exerciseId) ?? [];
+    result.set(row.exerciseId, sessions);
     const current = sessions[sessions.length - 1];
     if (current?.workoutId === row.workout.id) {
       current.sets.push(...row.sets);
@@ -211,7 +230,24 @@ async function loadHistory(
       sets: [...row.sets],
     });
   }
-  return sessions.filter((s) => s.sets.length > 0);
+  for (const [id, sessions] of result) {
+    result.set(
+      id,
+      sessions.filter((s) => s.sets.length > 0),
+    );
+  }
+  return result;
+}
+
+/** The user's most recent completed sessions of one exercise, newest first. */
+async function loadHistory(
+  db: Db,
+  userId: string,
+  exerciseId: string,
+  excludeWorkoutId?: string,
+): Promise<PastSession[]> {
+  const histories = await loadHistories(db, userId, [exerciseId], excludeWorkoutId);
+  return histories.get(exerciseId) ?? [];
 }
 
 function toEngineSession(session: PastSession): EngineSession {
@@ -371,17 +407,21 @@ export async function startWorkout(
   if (input.routineId && !routine) throw AppError.notFound("Routine not found");
 
   // Copy the routine's targets now: editing the routine later never changes this workout.
-  const exercises = await Promise.all(
-    (routine?.exercises ?? []).map(async (re, position) => {
-      const history = await loadHistory(prisma, userId, re.exerciseId);
-      const targets: Targets = { ...routineTargets(re), source: "routine" };
-      return {
-        exerciseId: re.exerciseId,
-        position,
-        targetSnapshot: asJson(snapshotFor(re.exercise, targets, history)),
-      };
-    }),
+  const routineExercises = routine?.exercises ?? [];
+  const histories = await loadHistories(
+    prisma,
+    userId,
+    routineExercises.map((re) => re.exerciseId),
   );
+  const exercises = routineExercises.map((re, position) => {
+    const targets: Targets = { ...routineTargets(re), source: "routine" };
+    const history = histories.get(re.exerciseId) ?? [];
+    return {
+      exerciseId: re.exerciseId,
+      position,
+      targetSnapshot: asJson(snapshotFor(re.exercise, targets, history)),
+    };
+  });
 
   try {
     await prisma.workout.create({
@@ -403,19 +443,23 @@ export async function startWorkout(
   return { workout: (await getActiveWorkout(userId))!, created: true };
 }
 
-async function withLastTime(userId: string, workoutId: string, we: WorkoutExerciseDto) {
-  const history = await loadHistory(prisma, userId, we.exercise.id, workoutId);
-  return { ...we, lastTime: toLastTime(history[0]) } satisfies ActiveWorkoutExerciseDto;
-}
-
 /** The workout in progress with "last time" for each exercise, or null. */
 export async function getActiveWorkout(userId: string): Promise<ActiveWorkoutDto | null> {
   const id = await findActiveId(userId);
   if (!id) return null;
   const workout = await loadWorkoutDto(prisma, userId, id);
+  const histories = await loadHistories(
+    prisma,
+    userId,
+    workout.exercises.map((we) => we.exercise.id),
+    id,
+  );
   return {
     ...workout,
-    exercises: await Promise.all(workout.exercises.map((we) => withLastTime(userId, id, we))),
+    exercises: workout.exercises.map((we): ActiveWorkoutExerciseDto => ({
+      ...we,
+      lastTime: toLastTime(histories.get(we.exercise.id)?.[0]),
+    })),
   };
 }
 

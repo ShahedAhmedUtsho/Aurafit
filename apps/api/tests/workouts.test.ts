@@ -377,6 +377,105 @@ describe("logging sets", () => {
   });
 });
 
+describe("ownership: nested ids", () => {
+  it("user B gets 404 on every remaining workout endpoint, and nothing changes", async () => {
+    const a = await signUpVerifiedUser(app);
+    const b = await signUpVerifiedUser(app);
+    const workout = await start(a.client, { name: "A's session" });
+    const bench = await addExercise(a.client, workout.id, lib.exercises.bench.id);
+    const squat = await addExercise(a.client, workout.id, lib.exercises.squat.id);
+
+    await b.client.patch(`${W}/${workout.id}`).send({ name: "Hijacked" }).expect(404);
+    await b.client
+      .put(`${W}/${workout.id}/exercises/order`)
+      .send({ workoutExerciseIds: [squat.id, bench.id] })
+      .expect(404);
+    await b.client
+      .patch(`${W}/${workout.id}/exercises/${bench.id}`)
+      .send({ notes: "hijacked" })
+      .expect(404);
+    await b.client.delete(`${W}/${workout.id}/exercises/${bench.id}`).expect(404);
+
+    const after = await prisma.workout.findUniqueOrThrow({
+      where: { id: workout.id },
+      include: { exercises: { orderBy: { position: "asc" } } },
+    });
+    expect(after.name).toBe("A's session");
+    expect(after.exercises.map((e) => [e.id, e.notes])).toEqual([
+      [bench.id, null],
+      [squat.id, null],
+    ]);
+  });
+
+  it("B's own workout id does not unlock A's exercise or set ids", async () => {
+    const a = await signUpVerifiedUser(app);
+    const b = await signUpVerifiedUser(app);
+    const aWorkout = await start(a.client);
+    const aWe = await addExercise(a.client, aWorkout.id, lib.exercises.bench.id);
+    const aSet = await logSet(a.client, aWorkout.id, aWe.id, { weightKg: 60, reps: 10 });
+
+    const bWorkout = await start(b.client);
+    const bWe = await addExercise(b.client, bWorkout.id, lib.exercises.bench.id);
+    const mixed = `${W}/${bWorkout.id}/exercises/${aWe.id}`;
+
+    await b.client.post(`${mixed}/sets`).send({ weightKg: 1, reps: 1 }).expect(404);
+    await b.client.patch(`${mixed}/sets/${aSet.set.id}`).send({ reps: 1 }).expect(404);
+    await b.client.delete(`${mixed}/sets/${aSet.set.id}`).expect(404);
+    await b.client.patch(mixed).send({ notes: "x" }).expect(404);
+    await b.client.delete(mixed).expect(404);
+    // A's set id under B's own workout exercise is not found either.
+    const ownPath = `${W}/${bWorkout.id}/exercises/${bWe.id}/sets/${aSet.set.id}`;
+    await b.client.patch(ownPath).send({ reps: 1 }).expect(404);
+    await b.client.delete(ownPath).expect(404);
+    // Reordering B's workout with A's ids is rejected.
+    await b.client
+      .put(`${W}/${bWorkout.id}/exercises/order`)
+      .send({ workoutExerciseIds: [aWe.id] })
+      .expect(422);
+
+    const set = await prisma.setLog.findUniqueOrThrow({ where: { id: aSet.set.id } });
+    expect([set.weightKg?.toNumber(), set.reps, set.workoutExerciseId]).toEqual([60, 10, aWe.id]);
+  });
+});
+
+describe("last time with several exercises", () => {
+  it("each exercise gets its own last session (history is loaded in one batch)", async () => {
+    const { client } = await signUpVerifiedUser(app);
+    const routine = await createRoutine(client, [
+      target(lib.exercises.bench.id),
+      target(lib.exercises.squat.id),
+    ]);
+
+    const first = await start(client, { routineId: routine.id });
+    const [bench1, squat1] = first.exercises;
+    await logSet(client, first.id, bench1!.id, { weightKg: 60, reps: 10 });
+    await logSet(client, first.id, squat1!.id, { weightKg: 100, reps: 5 });
+    await finish(client, first.id);
+
+    // A later session with only bench: squat's last time is still the first session.
+    const second = await start(client);
+    const bench2 = await addExercise(client, second.id, lib.exercises.bench.id);
+    await logSet(client, second.id, bench2.id, { weightKg: 62.5, reps: 8 });
+    await finish(client, second.id);
+
+    const next = await start(client, { routineId: routine.id });
+    const lastOf = (i: number) =>
+      next.exercises[i]!.lastTime?.sets.map((s) => [s.weightKg, s.reps]);
+    expect(next.exercises.map((e) => e.lastTime?.workoutId)).toEqual([second.id, first.id]);
+    expect(lastOf(0)).toEqual([[62.5, 8]]);
+    expect(lastOf(1)).toEqual([[100, 5]]);
+
+    // The workout in progress itself is never its own "last time".
+    await logSet(client, next.id, next.exercises[0]!.id, { weightKg: 65, reps: 8 });
+    const active = (await client.get(`${W}/active`)).body.data as ActiveWorkoutDto;
+    expect(active.exercises.map((e) => e.lastTime?.workoutId)).toEqual([second.id, first.id]);
+
+    // A brand-new exercise has no history.
+    const fresh = await addExercise(client, next.id, lib.exercises.plank.id);
+    expect(fresh.lastTime).toBeNull();
+  });
+});
+
 describe("finishing a workout", () => {
   it("returns a summary; drops planned sets and empty exercises", async () => {
     const { client } = await signUpVerifiedUser(app);
