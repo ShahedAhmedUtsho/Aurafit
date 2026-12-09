@@ -16,10 +16,13 @@ import type {
   RecentPersonalRecordDto,
   StatsOverviewDto,
   StatsRangeQuery,
+  TrainedExerciseDto,
+  TrainedExercisesQuery,
 } from "@aurafit/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../utils/AppError.js";
+import { buildPaginationMeta } from "../utils/pagination.js";
 import {
   addDays,
   endOfMonth,
@@ -377,4 +380,49 @@ export async function getCalendar(userId: string, monthInput?: string): Promise<
     day.workouts.push({ id: row.id, name: row.name, startedAt: row.startedAt.toISOString() });
   }
   return { month, timezone: tz, days };
+}
+
+/**
+ * Exercises with at least one completed set in a finished workout, most recently
+ * trained first. Grouped in PostgreSQL; one row per exercise leaves the database.
+ */
+export async function listTrainedExercises(userId: string, query: TrainedExercisesQuery) {
+  const search = query.search ? `%${query.search.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const where = Prisma.sql`
+    w."userId" = ${userId}
+    AND w.status = 'COMPLETED'
+    AND EXISTS (
+      SELECT 1 FROM "SetLog" s WHERE s."workoutExerciseId" = we.id AND s."completedAt" IS NOT NULL
+    )
+    ${search ? Prisma.sql`AND e.name ILIKE ${search}` : Prisma.empty}`;
+
+  const [rows, totals] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{ exerciseId: string; name: string; type: string; sessions: bigint; last: Date }>
+    >`
+      SELECT e.id AS "exerciseId", e.name, e.type::text AS type,
+             COUNT(DISTINCT w.id) AS sessions, MAX(w."startedAt") AS last
+      FROM "WorkoutExercise" we
+      JOIN "Workout" w ON w.id = we."workoutId"
+      JOIN "Exercise" e ON e.id = we."exerciseId"
+      WHERE ${where}
+      GROUP BY e.id
+      ORDER BY last DESC, e.id ASC
+      LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`,
+    prisma.$queryRaw<Array<{ total: bigint }>>`
+      SELECT COUNT(DISTINCT e.id) AS total
+      FROM "WorkoutExercise" we
+      JOIN "Workout" w ON w.id = we."workoutId"
+      JOIN "Exercise" e ON e.id = we."exerciseId"
+      WHERE ${where}`,
+  ]);
+
+  const items: TrainedExerciseDto[] = rows.map((r) => ({
+    exerciseId: r.exerciseId,
+    name: r.name,
+    type: r.type as TrainedExerciseDto["type"],
+    sessionCount: Number(r.sessions),
+    lastPerformedAt: r.last.toISOString(),
+  }));
+  return { items, meta: buildPaginationMeta(query, Number(totals[0]?.total ?? 0)) };
 }

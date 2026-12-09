@@ -31,6 +31,7 @@ export const config = {
     "/routines/:path*",
     "/exercises/:path*",
     "/progress/:path*",
+    "/history/:path*",
     "/profile/:path*",
     "/admin/:path*",
   ],

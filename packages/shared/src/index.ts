@@ -123,6 +123,7 @@ export {
   STATS_MAX_RANGE_DAYS,
   STATS_RANGES,
   statsRangeQuerySchema,
+  trainedExercisesQuerySchema,
   type BodyWeightCreateInput,
   type BodyWeightEntryDto,
   type BodyWeightListQuery,
@@ -147,4 +148,15 @@ export {
   type StatsOverviewDto,
   type StatsRange,
   type StatsRangeQuery,
+  type TrainedExerciseDto,
+  type TrainedExercisesQuery,
 } from "./stats.js";
+export {
+  ADMIN_EXERCISE_FILTERS,
+  ADMIN_USER_STATUS_FILTERS,
+  adminExerciseListQuerySchema,
+  adminUserListQuerySchema,
+  type AdminExerciseListQuery,
+  type AdminUserDto,
+  type AdminUserListQuery,
+} from "./admin.js";

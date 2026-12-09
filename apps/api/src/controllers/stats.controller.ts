@@ -4,6 +4,7 @@ import type {
   IdParam,
   MuscleVolumeQuery,
   StatsRangeQuery,
+  TrainedExercisesQuery,
 } from "@aurafit/shared";
 import type { RequestHandler } from "express";
 import { getAuthUser } from "../middleware/auth.js";
@@ -31,4 +32,10 @@ export const getExerciseStats: RequestHandler = async (req, res) => {
 export const getCalendar: RequestHandler = async (req, res) => {
   const { month } = req.query as unknown as CalendarQuery;
   sendSuccess(res, { data: await stats.getCalendar(getAuthUser(req).id, month) });
+};
+
+export const listTrainedExercises: RequestHandler = async (req, res) => {
+  const query = req.query as unknown as TrainedExercisesQuery;
+  const { items, meta } = await stats.listTrainedExercises(getAuthUser(req).id, query);
+  sendSuccess(res, { data: items, meta });
 };

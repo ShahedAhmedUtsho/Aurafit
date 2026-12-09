@@ -26,6 +26,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { useCreateSharedExercise, useUpdateSharedExercise } from "@/hooks/use-admin";
 import { useCreateExercise, useMuscleGroups, useUpdateExercise } from "@/hooks/use-exercises";
 import { ApiError } from "@/lib/api/client";
 import { EQUIPMENT_LABELS, EXERCISE_TYPE_LABELS } from "@/lib/labels";
@@ -64,13 +65,17 @@ function toInput(values: FormValues): ExerciseCreateInput {
   };
 }
 
-/** Create a custom exercise, or edit one (pass `exercise`). */
+/**
+ * Create a custom exercise, or edit one (pass `exercise`). With `shared`, an
+ * admin creates or edits an exercise of the shared library instead.
+ */
 export function ExerciseFormSheet({
   open,
   onOpenChange,
   exercise,
   initialName,
   onSaved,
+  shared = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,12 +83,17 @@ export function ExerciseFormSheet({
   /** Pre-fills the name, e.g. from what the user searched for. */
   initialName?: string;
   onSaved?: (exercise: ExerciseDto) => void;
+  shared?: boolean;
 }) {
   const id = useId();
   const editing = Boolean(exercise);
   const muscles = useMuscleGroups();
-  const create = useCreateExercise();
-  const update = useUpdateExercise();
+  const createCustom = useCreateExercise();
+  const updateCustom = useUpdateExercise();
+  const createShared = useCreateSharedExercise();
+  const updateShared = useUpdateSharedExercise();
+  const create = shared ? createShared : createCustom;
+  const update = shared ? updateShared : updateCustom;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -106,7 +116,11 @@ export function ExerciseFormSheet({
       const saved = exercise
         ? await update.mutateAsync({ id: exercise.id, input: toInput(values) })
         : await create.mutateAsync(toInput(values));
-      toast.success(editing ? "Exercise updated" : `${saved.name} added to your exercises`);
+      toast.success(
+        editing
+          ? "Exercise updated"
+          : `${saved.name} added to ${shared ? "the shared library" : "your exercises"}`,
+      );
       onOpenChange(false);
       onSaved?.(saved);
     } catch (err) {
@@ -114,7 +128,11 @@ export function ExerciseFormSheet({
         const nameError = err.fieldError("name");
         if (nameError || err.status === 409) {
           setError("name", {
-            message: nameError ?? "You already have an exercise with this name",
+            message:
+              nameError ??
+              (shared
+                ? "The shared library already has an exercise with this name"
+                : "You already have an exercise with this name"),
           });
           return;
         }
@@ -173,7 +191,9 @@ export function ExerciseFormSheet({
           <SheetDescription>
             {editing
               ? "Changes show everywhere this exercise is used."
-              : "Custom exercises are only visible to you."}
+              : shared
+                ? "Shared exercises are visible to every user."
+                : "Custom exercises are only visible to you."}
           </SheetDescription>
         </SheetHeader>
 

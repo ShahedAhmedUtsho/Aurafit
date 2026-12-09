@@ -6,8 +6,20 @@ import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { ApiError } from "@/lib/api/client";
 
+let leaving = false;
+
+/**
+ * Call right before a deliberate full-page navigation after the session was
+ * ended on purpose (e.g. account deleted), so late 401s don't send you to /login.
+ */
+export function leaveSignedOut(path: string) {
+  leaving = true;
+  window.location.assign(path);
+}
+
 /** A 401 from any query or mutation means the session ended: go to the login page. */
 function onApiError(error: unknown) {
+  if (leaving) return;
   if (error instanceof ApiError && error.status === 401 && typeof window !== "undefined") {
     const next = `${window.location.pathname}${window.location.search}`;
     // A full page load on purpose: it drops every cached query of the old session.

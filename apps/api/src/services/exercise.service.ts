@@ -1,4 +1,5 @@
 import type {
+  AdminExerciseListQuery,
   ExerciseCreateInput,
   ExerciseDto,
   ExerciseListQuery,
@@ -250,4 +251,28 @@ export async function setSharedExerciseArchived(id: string, archived: boolean) {
     include: exerciseInclude,
   });
   return toExerciseDto(exercise);
+}
+
+/** Admin view of the shared library: archived exercises on request. */
+export async function listSharedExercises(query: AdminExerciseListQuery) {
+  const where: Prisma.ExerciseWhereInput = {
+    AND: [
+      { ownerId: null },
+      query.archived === "active" ? { archivedAt: null } : {},
+      query.archived === "archived" ? { archivedAt: { not: null } } : {},
+      query.search ? { name: { contains: query.search, mode: "insensitive" } } : {},
+      query.equipment ? { equipment: query.equipment } : {},
+      query.type ? { type: query.type } : {},
+    ],
+  };
+  const [items, total] = await prisma.$transaction([
+    prisma.exercise.findMany({
+      where,
+      include: exerciseInclude,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      ...toSkipTake(query),
+    }),
+    prisma.exercise.count({ where }),
+  ]);
+  return { items: items.map(toExerciseDto), meta: buildPaginationMeta(query, total) };
 }

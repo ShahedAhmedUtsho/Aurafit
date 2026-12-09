@@ -1,8 +1,7 @@
-import { Dumbbell } from "lucide-react";
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { getSession } from "@/lib/server/session";
+import { HomeDashboard } from "./home-dashboard";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -12,11 +11,7 @@ export default async function HomePage() {
   return (
     <>
       <PageHeader title={`Hi, ${firstName}`} description="Here's your training at a glance." />
-      <EmptyState
-        icon={Dumbbell}
-        title="Nothing logged yet"
-        description="Your workouts this week, your streak and your recent records will show up here once you log your first session."
-      />
+      <HomeDashboard />
     </>
   );
 }

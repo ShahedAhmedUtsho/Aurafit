@@ -92,7 +92,7 @@
 
   /* Charts: ember first, then colors that stay apart for color-blind users */
   --chart-1: #c2410c;
-  --chart-2: #0f766e;
+  --chart-2: #0d9488;
   --chart-3: #4338ca;
   --chart-4: #a16207;
   --chart-5: #78716c;
@@ -133,8 +133,8 @@
   --warning: #fbbf24;
   --warning-foreground: #1c1917;
 
-  --chart-1: #fb923c;
-  --chart-2: #2dd4bf;
+  --chart-1: #ea580c;
+  --chart-2: #0d9488;
   --chart-3: #818cf8;
   --chart-4: #facc15;
   --chart-5: #a8a29e;

@@ -49,3 +49,21 @@ export const PR_LABELS = {
   MAX_REPS_AT_WEIGHT: "Most reps at this weight",
   SET_VOLUME: "Biggest set volume",
 } as const;
+
+/** Total volume, rounded to whole units: "12,340 kg". */
+export function formatVolume(kg: number, unit: WeightUnit): string {
+  return `${Math.round(displayWeight(kg, unit)).toLocaleString()} ${unitLabel(unit)}`;
+}
+
+/** A record's value as text: a weight, reps at a weight, or a set volume. */
+export function recordValue(
+  r: { type: keyof typeof PR_LABELS; value: number; weightKg: number | null },
+  unit: WeightUnit,
+): string {
+  if (r.type === "MAX_REPS_AT_WEIGHT") {
+    const at = r.weightKg != null ? ` @ ${displayWeight(r.weightKg, unit)} ${unitLabel(unit)}` : "";
+    return `${r.value} reps${at}`;
+  }
+  if (r.type === "SET_VOLUME") return formatVolume(r.value, unit);
+  return `${displayWeight(r.value, unit)} ${unitLabel(unit)}`;
+}

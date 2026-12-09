@@ -386,6 +386,46 @@ describe("exercise progress", () => {
   });
 });
 
+describe("trained exercises", () => {
+  it("lists my logged exercises, most recent first, finished workouts only", async () => {
+    const { client, other } = await seedDataset();
+    const res = await client.get("/api/v1/stats/exercises").expect(200);
+    expect(res.body.data).toEqual([
+      expect.objectContaining({ name: "Plank", sessionCount: 1, type: "DURATION" }),
+      expect.objectContaining({
+        name: "Barbell Bench Press",
+        sessionCount: 2,
+        lastPerformedAt: "2026-11-15T19:00:00.000Z",
+      }),
+      expect.objectContaining({ name: "Barbell Back Squat", sessionCount: 1 }),
+      expect.objectContaining({ name: "Triceps Pushdown", sessionCount: 1 }),
+    ]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 4, totalPages: 1 });
+
+    const page2 = await client.get("/api/v1/stats/exercises?limit=3&page=2").expect(200);
+    expect(page2.body.data.map((e: { name: string }) => e.name)).toEqual(["Triceps Pushdown"]);
+
+    const search = await client.get("/api/v1/stats/exercises?search=BARBELL%20b").expect(200);
+    expect(search.body.data.map((e: { name: string }) => e.name)).toEqual([
+      "Barbell Bench Press",
+      "Barbell Back Squat",
+    ]);
+    // "%" is matched literally, not as a wildcard.
+    const literal = await client.get("/api/v1/stats/exercises?search=%25").expect(200);
+    expect(literal.body.data).toEqual([]);
+
+    const theirs = await other.client.get("/api/v1/stats/exercises").expect(200);
+    expect(theirs.body.data.map((e: { name: string }) => e.name)).toEqual(["Barbell Bench Press"]);
+  });
+
+  it("is empty for a new user", async () => {
+    const { client } = await signUpVerifiedUser(app);
+    const res = await client.get("/api/v1/stats/exercises").expect(200);
+    expect(res.body.data).toEqual([]);
+    expect(res.body.meta.total).toBe(0);
+  });
+});
+
 describe("calendar", () => {
   it("lists the days with workouts in the user's month", async () => {
     const { client, w1, w2, w3, w4 } = await seedDataset();

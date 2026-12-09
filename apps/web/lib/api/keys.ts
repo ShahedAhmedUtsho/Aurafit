@@ -9,6 +9,16 @@ export const queryKeys = {
   activeWorkout: ["workouts", "active"] as const,
   workouts: (query?: unknown) => ["workouts", "list", query ?? {}] as const,
   workout: (id: string) => ["workouts", "detail", id] as const,
+  /** Prefix of every stats query: invalidate it when workouts change. */
   stats: ["stats"] as const,
+  overview: (query?: unknown) => ["stats", "overview", query ?? {}] as const,
+  muscleVolume: (weekStart?: string) => ["stats", "muscle-volume", weekStart ?? "this"] as const,
+  exerciseStats: (id: string, query?: unknown) => ["stats", "exercise", id, query ?? {}] as const,
+  calendar: (month?: string) => ["stats", "calendar", month ?? "this"] as const,
+  /** Prefix of every body weight query. */
   bodyWeight: ["body-weight"] as const,
+  bodyWeightList: (query?: unknown) => ["body-weight", "list", query ?? {}] as const,
+  bodyWeightTrend: (query?: unknown) => ["body-weight", "trend", query ?? {}] as const,
+  adminUsers: (query?: unknown) => ["admin", "users", query ?? {}] as const,
+  adminExercises: (query?: unknown) => ["admin", "exercises", query ?? {}] as const,
 };

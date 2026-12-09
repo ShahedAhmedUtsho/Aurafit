@@ -62,3 +62,17 @@ export const deleteAccount = (input: DeleteAccountInput) =>
 
 /** Download links (the browser saves the file; the cookie is sent along). */
 export const exportUrl = (format: "json" | "csv") => `/api/v1/me/export?format=${format}`;
+
+/** Better Auth: the name is the only profile field a user may change here. */
+export function updateName(name: string) {
+  return request<unknown>(`${AUTH}/update-user`, { method: "POST", body: { name } });
+}
+
+/** Better Auth: needs the current password. Optionally logs out every other device. */
+export function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+  revokeOtherSessions: boolean;
+}) {
+  return request<unknown>(`${AUTH}/change-password`, { method: "POST", body: input });
+}

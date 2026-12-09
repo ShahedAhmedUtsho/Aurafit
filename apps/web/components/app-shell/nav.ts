@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChartLine,
   Dumbbell,
+  History,
   House,
   ListChecks,
   Shield,
@@ -22,13 +23,14 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: House },
   { href: "/workout", label: "Workout", icon: Dumbbell },
   { href: "/routines", label: "Routines", icon: ListChecks, includes: ["/exercises"] },
-  { href: "/progress", label: "Progress", icon: ChartLine },
+  { href: "/progress", label: "Progress", icon: ChartLine, includes: ["/history"] },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
 /** Extra pages in the desktop sidebar. On phones they are linked from their parent screen. */
 export const SECONDARY_NAV: NavItem[] = [
   { href: "/exercises", label: "Exercises", icon: BookOpen },
+  { href: "/history", label: "History", icon: History },
 ];
 
 export const ADMIN_NAV: NavItem = { href: "/admin", label: "Admin", icon: Shield };

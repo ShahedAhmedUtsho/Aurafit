@@ -182,6 +182,21 @@ export interface ExerciseStatsDto {
   lastSessions: ExerciseSessionDto[];
 }
 
+/** GET /stats/exercises: the exercises the user has logged, most recent first. */
+export const trainedExercisesQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(100).optional(),
+});
+export type TrainedExercisesQuery = z.infer<typeof trainedExercisesQuerySchema>;
+
+export interface TrainedExerciseDto {
+  exerciseId: string;
+  name: string;
+  type: ExerciseType;
+  /** Finished workouts with at least one completed set of it. */
+  sessionCount: number;
+  lastPerformedAt: string;
+}
+
 export interface CalendarDayDto {
   date: string;
   workouts: { id: string; name: string; startedAt: string }[];

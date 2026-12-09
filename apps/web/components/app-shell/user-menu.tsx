@@ -15,7 +15,11 @@ import {
 import { useSignOut } from "@/hooks/use-sign-out";
 
 export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Only words that start with a letter: "Demo Lifter (DEMO)" -> "DL".
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w));
   return (
     (
       (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")
