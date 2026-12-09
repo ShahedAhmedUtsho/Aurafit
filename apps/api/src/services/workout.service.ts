@@ -36,7 +36,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 // ─── Loading and mapping ─────────────────────────────────────────────────────
 
-const setInclude = {
+export const setInclude = {
   // Only records the set actually broke; first-time baselines are not shown.
   personalRecords: { where: { previousValue: { not: null } }, select: { type: true } },
 } satisfies Prisma.SetLogInclude;
@@ -55,7 +55,7 @@ type WorkoutRow = Prisma.WorkoutGetPayload<{ include: typeof workoutInclude }>;
 type WorkoutExerciseRow = WorkoutRow["exercises"][number];
 type SetRow = Prisma.SetLogGetPayload<{ include: typeof setInclude }>;
 
-function toSetDto(s: SetRow): SetDto {
+export function toSetDto(s: SetRow): SetDto {
   return {
     id: s.id,
     position: s.position,

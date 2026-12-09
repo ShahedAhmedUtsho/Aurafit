@@ -269,6 +269,61 @@ Origin: {{origin}}
 DELETE {{baseUrl}}/api/v1/workouts/PASTE_WORKOUT_ID
 Origin: {{origin}}
 
+# ─── Progress and stats (days and weeks use the timezone in your settings) ────
+
+### Overview: range=week|month|3m|year (calendar periods) or range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD
+GET {{baseUrl}}/api/v1/stats/overview?range=month
+
+### Hard sets per muscle for the week containing weekStart (primary 1, secondary 0.5)
+GET {{baseUrl}}/api/v1/stats/muscle-volume?weekStart=2026-11-30
+
+### One exercise: series per workout, bests, all PRs, last 10 sessions (range optional)
+GET {{baseUrl}}/api/v1/stats/exercises/PASTE_EXERCISE_ID
+
+### Days with workouts in a month
+GET {{baseUrl}}/api/v1/stats/calendar?month=2026-11
+
+# ─── Body weight ────────────────────────────────────────────────────────────
+
+### Entries, newest first (from/to optional)
+GET {{baseUrl}}/api/v1/body-weight?page=1&limit=20
+
+### 7-day moving average (default range=3m)
+GET {{baseUrl}}/api/v1/body-weight/trend?range=3m
+
+### Log body weight (one entry per day)
+POST {{baseUrl}}/api/v1/body-weight
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "date": "2026-12-09", "weightKg": 80.4 }
+
+### Edit an entry
+PATCH {{baseUrl}}/api/v1/body-weight/PASTE_ENTRY_ID
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "weightKg": 80.1 }
+
+### Delete an entry
+DELETE {{baseUrl}}/api/v1/body-weight/PASTE_ENTRY_ID
+Origin: {{origin}}
+
+# ─── Settings and export ────────────────────────────────────────────────────
+
+### Update settings (any of: unit, defaultIncrementKg, defaultRestSeconds, theme, timezone)
+PATCH {{baseUrl}}/api/v1/me/settings
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "timezone": "Asia/Dhaka" }
+
+### Download all my data as JSON
+GET {{baseUrl}}/api/v1/me/export
+
+### Download every set as CSV
+GET {{baseUrl}}/api/v1/me/export?format=csv
+
 # ─── Admin only (403 for normal users) ──────────────────────────────────────
 
 ### Create a shared exercise

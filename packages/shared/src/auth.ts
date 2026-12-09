@@ -55,3 +55,42 @@ export interface MeData {
   user: CurrentUser;
   settings: UserSettingsData;
 }
+
+/** An IANA timezone name the runtime knows, e.g. "Asia/Dhaka". */
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** PATCH /me/settings */
+export const settingsUpdateSchema = z
+  .object({
+    unit: z.enum(["KG", "LB"]),
+    defaultIncrementKg: z
+      .number()
+      .min(0.25)
+      .max(50)
+      .refine(
+        (n) => Math.abs(Math.round(n * 100) - n * 100) < 1e-9,
+        "Use at most 2 decimal places",
+      ),
+    defaultRestSeconds: z.number().int().min(0).max(3600),
+    theme: z.enum(["LIGHT", "DARK"]),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .refine(isValidTimeZone, "Unknown timezone")
+      // Store the canonical spelling ("utc" → "UTC").
+      .transform(
+        (tz) => new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone,
+      ),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Provide at least one field to update");
+export type SettingsUpdateInput = z.infer<typeof settingsUpdateSchema>;

@@ -1,4 +1,4 @@
-import type { MeData } from "@aurafit/shared";
+import type { MeData, SettingsUpdateInput, UserSettingsData } from "@aurafit/shared";
 import { verifyPassword } from "better-auth/crypto";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../utils/AppError.js";
@@ -27,14 +27,54 @@ export async function getMe(userId: string): Promise<MeData> {
 
   return {
     user: { ...user, createdAt: user.createdAt.toISOString() },
-    settings: {
-      unit: settings.unit,
-      defaultIncrementKg: settings.defaultIncrementKg.toNumber(),
-      defaultRestSeconds: settings.defaultRestSeconds,
-      theme: settings.theme,
-      timezone: settings.timezone,
-    },
+    settings: toSettingsData(settings),
   };
+}
+
+function toSettingsData(settings: {
+  unit: UserSettingsData["unit"];
+  defaultIncrementKg: { toNumber(): number };
+  defaultRestSeconds: number;
+  theme: UserSettingsData["theme"];
+  timezone: string;
+}): UserSettingsData {
+  return {
+    unit: settings.unit,
+    defaultIncrementKg: settings.defaultIncrementKg.toNumber(),
+    defaultRestSeconds: settings.defaultRestSeconds,
+    theme: settings.theme,
+    timezone: settings.timezone,
+  };
+}
+
+/** PATCH /me/settings. The timezone decides which day and week each workout counts in. */
+export async function updateSettings(
+  userId: string,
+  input: SettingsUpdateInput,
+): Promise<UserSettingsData> {
+  if (input.timezone) {
+    // The stats are grouped by PostgreSQL, so it must know the name too.
+    const [known] = await prisma.$queryRaw<{ known: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${input.timezone}) AS known`;
+    if (!known?.known) {
+      throw new AppError(422, "Validation failed", [
+        { field: "body.timezone", message: "Unknown timezone" },
+      ]);
+    }
+  }
+  const data = {
+    ...(input.unit !== undefined && { unit: input.unit }),
+    ...(input.defaultIncrementKg !== undefined && { defaultIncrementKg: input.defaultIncrementKg }),
+    ...(input.defaultRestSeconds !== undefined && { defaultRestSeconds: input.defaultRestSeconds }),
+    ...(input.theme !== undefined && { theme: input.theme }),
+    ...(input.timezone !== undefined && { timezone: input.timezone }),
+  };
+  const settings = await prisma.userSettings.upsert({
+    where: { userId },
+    update: data,
+    create: { userId, ...data },
+  });
+  return toSettingsData(settings);
 }
 
 interface RequestMeta {
