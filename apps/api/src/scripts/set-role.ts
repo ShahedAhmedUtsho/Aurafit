@@ -2,7 +2,7 @@
  * Make an existing account an admin, or a normal user again.
  *
  *   Development:  npm run user:role -- you@example.com ADMIN
- *   Production:   node dist/scripts/set-role.js you@example.com ADMIN
+ *   Production:   node dist/src/scripts/set-role.js you@example.com ADMIN
  *
  * Roles are never set through the API (sign-up and update-user cannot change
  * them), so this is how the first admin is made. The account must exist and have

@@ -1,0 +1,71 @@
+# The whole app in production mode, on your own machine (or a single server).
+#
+#   cp .env.prod.example .env.prod      # then fill in the values
+#   docker compose -f docker-compose.prod.yml up --build
+#   open http://localhost:3000
+#
+# Services: db (PostgreSQL) -> migrate (prisma migrate deploy + library seed, then exits)
+#           -> api (Express) -> web (Next.js, the only service with a public port).
+# The browser talks only to web; web forwards /api/* to api (same origin for cookies).
+name: aurafit-prod
+
+x-api-image: &api-image
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  image: aurafit-api:local
+  env_file: .env.prod
+  environment:
+    NODE_ENV: production
+    # Requests reach the API through the web container on the private Docker network.
+    TRUST_PROXY: uniquelocal
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    env_file: .env.prod
+    volumes:
+      - aurafit_prod_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Release step: runs once per deploy, before the API starts (never `migrate dev`).
+  migrate:
+    <<: *api-image
+    command: ["npm", "run", "db:release"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_URL: http://api:4000
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+    image: aurafit-web:local
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  aurafit_prod_pgdata:

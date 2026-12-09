@@ -2,12 +2,14 @@
  * AuraFit seed. Idempotent: safe to run any number of times.
  *
  *  1. Muscle groups              (upsert by name)
- *  2. Shared exercise library    (match by name where ownerId IS NULL; muscles replaced)
+ *  2. Shared exercise library    (match by name where ownerId IS NULL; muscles replaced;
+ *     in production only missing exercises are added, so admin edits and archives survive)
  *  3. Starter template routines  (match by name where isTemplate; exercise list replaced)
  *  4. DEMO user + 6 weeks of workouts, PRs and body weight
  *     (demo user's data is wiped and regenerated each run; skipped in production)
  *
- * Run: npm run db:seed
+ * Run: npm run db:seed (development, with tsx)
+ *      npm run db:release (production: migrate deploy, then dist/prisma/seed.js)
  */
 import { PASSWORD_MIN_LENGTH } from "@aurafit/shared";
 import { hashPassword } from "better-auth/crypto";
@@ -38,6 +40,13 @@ async function seedMuscleGroups(tx: Tx) {
   return ids;
 }
 
+/**
+ * The release step (npm run db:release) runs this seed on every production deploy.
+ * There an existing library exercise is left exactly as it is: admins may have
+ * edited or archived it in the admin screen. Development resets it to the seed data.
+ */
+const KEEP_EXISTING_EXERCISES = process.env.NODE_ENV === "production";
+
 async function seedExercises(tx: Tx, muscleIds: Map<string, string>) {
   const ids = new Map<string, string>();
   for (const ex of EXERCISES) {
@@ -51,6 +60,10 @@ async function seedExercises(tx: Tx, muscleIds: Map<string, string>) {
       where: { ownerId: null, name: ex.name },
       select: { id: true },
     });
+    if (existing && KEEP_EXISTING_EXERCISES) {
+      ids.set(ex.name, existing.id);
+      continue;
+    }
     const exercise = existing
       ? await tx.exercise.update({ where: { id: existing.id }, data })
       : await tx.exercise.create({ data: { name: ex.name, ...data } });

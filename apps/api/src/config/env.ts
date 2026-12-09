@@ -31,9 +31,22 @@ const envSchema = z
     // Email: printed to the console in development, sent with Resend in production.
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(3).default("AuraFit <no-reply@aurafit.local>"),
+    // "console" prints emails (with their links) to the log instead of sending them.
+    // Only for running a production build on your own machine (docker-compose.prod.yml);
+    // never on a real server. Default: "resend" when RESEND_API_KEY is set, else "console"
+    // outside production.
+    EMAIL_TRANSPORT: z.enum(["resend", "console"]).optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV === "production" && !env.RESEND_API_KEY) {
+    const transport = env.EMAIL_TRANSPORT ?? (env.RESEND_API_KEY ? "resend" : undefined);
+    if (transport === "resend" && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: 'is required when EMAIL_TRANSPORT is "resend"',
+      });
+    }
+    if (env.NODE_ENV === "production" && !transport) {
       ctx.addIssue({
         code: "custom",
         path: ["RESEND_API_KEY"],

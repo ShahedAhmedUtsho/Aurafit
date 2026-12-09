@@ -43,6 +43,15 @@ describe("parseEnv", () => {
     );
   });
 
+  it("allows printed emails in production only with an explicit EMAIL_TRANSPORT=console", () => {
+    const prod = { ...valid, NODE_ENV: "production" };
+    expect(parseEnv({ ...prod, EMAIL_TRANSPORT: "console" }).EMAIL_TRANSPORT).toBe("console");
+    expect(() => parseEnv({ ...prod, EMAIL_TRANSPORT: "resend" })).toThrowError(
+      /RESEND_API_KEY: is required when EMAIL_TRANSPORT is "resend"/,
+    );
+    expect(() => parseEnv({ ...valid, EMAIL_TRANSPORT: "smtp" })).toThrowError(/EMAIL_TRANSPORT/);
+  });
+
   it("parses TRUST_PROXY as a hop count, boolean or name", () => {
     expect(parseEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
     expect(parseEnv({ ...valid, TRUST_PROXY: "false" }).TRUST_PROXY).toBe(false);

@@ -2,11 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist",
     "sourceMap": true,
     "paths": {}
   },
-  "include": ["src"],
+  "include": ["src", "prisma/seed.ts", "prisma/seed-data"],
   "exclude": ["src/**/*.test.ts"]
 }

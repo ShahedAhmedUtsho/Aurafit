@@ -1,0 +1,23 @@
+# Keep the Docker build context small and free of secrets.
+# Images are built from the repository root: docker compose -f docker-compose.prod.yml build
+.git
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/next-env.d.ts
+apps/api/src/generated
+
+# Secrets never go into an image: they are passed as environment variables at run time.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.prod.example
+
+# Not needed to build or run the app
+docs
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+.DS_Store

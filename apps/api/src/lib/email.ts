@@ -14,8 +14,8 @@ export interface EmailSender {
 
 /**
  * Development: print the email (with its link) to the API console instead of sending it.
- * This deliberately shows verification/reset links so you can click them locally;
- * it is never used in production.
+ * This deliberately shows verification/reset links so you can click them locally.
+ * In production it runs only with an explicit EMAIL_TRANSPORT=console (local Docker runs).
  */
 class ConsoleEmailSender implements EmailSender {
   async send({ to, subject, text }: EmailMessage) {
@@ -72,7 +72,16 @@ class ResendEmailSender implements EmailSender {
 
 function createEmailSender(): EmailSender {
   if (env.NODE_ENV === "test") return new MemoryEmailSender();
-  if (env.RESEND_API_KEY) return new ResendEmailSender(env.RESEND_API_KEY, env.EMAIL_FROM);
+  if (env.EMAIL_TRANSPORT !== "console" && env.RESEND_API_KEY) {
+    return new ResendEmailSender(env.RESEND_API_KEY, env.EMAIL_FROM);
+  }
+  if (env.NODE_ENV === "production") {
+    // Allowed only through an explicit EMAIL_TRANSPORT=console (see config/env.ts).
+    logger.warn(
+      "EMAIL_TRANSPORT=console: emails, including sign-in links, are printed to this log " +
+        "and never sent. Use this only for a local production build, never on a real server.",
+    );
+  }
   return new ConsoleEmailSender();
 }
 
