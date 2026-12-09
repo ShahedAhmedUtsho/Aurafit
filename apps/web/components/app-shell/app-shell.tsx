@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useMe } from "@/hooks/use-me";
-import { ADMIN_NAV, isActive, MAIN_NAV, type NavItem } from "./nav";
+import { ADMIN_NAV, isActive, isTabActive, MAIN_NAV, SECONDARY_NAV, type NavItem } from "./nav";
 import { UserMenu } from "./user-menu";
 
 function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
@@ -59,6 +59,10 @@ export function AppShell({ initialMe, children }: { initialMe: MeData; children:
           {MAIN_NAV.map((item) => (
             <SidebarLink key={item.href} item={item} pathname={pathname} />
           ))}
+          <div className="my-2 border-t" role="separator" />
+          {SECONDARY_NAV.map((item) => (
+            <SidebarLink key={item.href} item={item} pathname={pathname} />
+          ))}
           {isAdmin ? (
             <>
               <div className="my-2 border-t" role="separator" />
@@ -99,7 +103,7 @@ export function AppShell({ initialMe, children }: { initialMe: MeData; children:
       >
         <ul className="grid grid-cols-5">
           {MAIN_NAV.map((item) => {
-            const active = isActive(pathname, item.href);
+            const active = isTabActive(pathname, item);
             const Icon = item.icon;
             return (
               <li key={item.href}>
