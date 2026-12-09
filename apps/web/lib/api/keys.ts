@@ -20,5 +20,16 @@ export const queryKeys = {
   bodyWeightList: (query?: unknown) => ["body-weight", "list", query ?? {}] as const,
   bodyWeightTrend: (query?: unknown) => ["body-weight", "trend", query ?? {}] as const,
   adminUsers: (query?: unknown) => ["admin", "users", query ?? {}] as const,
+  adminOverview: (query?: unknown) => ["admin", "overview", query ?? {}] as const,
+  adminUser: (id: string) => ["admin", "user", id] as const,
+  adminUserRoutines: (id: string) => ["admin", "user", id, "routines"] as const,
   adminExercises: (query?: unknown) => ["admin", "exercises", query ?? {}] as const,
 };
+
+/**
+ * A user-data key for the signed-in user, or for a user an admin is viewing.
+ * Viewed users' data lives under ["admin", "view", id], apart from the admin's own.
+ */
+export function scopedKey<K extends readonly unknown[]>(key: K, viewAs: string | null) {
+  return viewAs ? (["admin", "view", viewAs, ...key] as const) : key;
+}

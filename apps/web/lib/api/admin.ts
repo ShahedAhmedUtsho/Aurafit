@@ -1,7 +1,11 @@
 import type {
   AdminExerciseListQuery,
+  AdminOverviewDto,
+  AdminOverviewQuery,
+  AdminUserDetailDto,
   AdminUserDto,
   AdminUserListQuery,
+  RoutineDto,
   ExerciseCreateInput,
   ExerciseDto,
   ExerciseUpdateInput,
@@ -10,6 +14,16 @@ import { api, apiPage } from "./client";
 
 export const listAdminUsers = (query: Partial<AdminUserListQuery> = {}, signal?: AbortSignal) =>
   apiPage<AdminUserDto>("/admin/users", { query, signal });
+
+export const getAdminOverview = (query: Partial<AdminOverviewQuery> = {}) =>
+  api<AdminOverviewDto>("/admin/overview", { query });
+
+/** One user's profile and activity. Each view is written to the security log. */
+export const getAdminUser = (id: string) => api<AdminUserDetailDto>(`/admin/users/${id}`);
+
+/** A user's routines, read-only. */
+export const listUserRoutines = (id: string) =>
+  apiPage<RoutineDto>(`/admin/users/${id}/routines`, { query: { limit: 50 } });
 
 export const suspendUser = (id: string) =>
   api<AdminUserDto>(`/admin/users/${id}/suspend`, { method: "POST" });

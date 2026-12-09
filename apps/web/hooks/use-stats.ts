@@ -9,7 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/api/keys";
+import { queryKeys, scopedKey } from "@/lib/api/keys";
 import {
   createBodyWeight,
   deleteBodyWeight,
@@ -23,6 +23,7 @@ import {
   updateBodyWeight,
 } from "@/lib/api/stats";
 import { ApiError } from "@/lib/api/client";
+import { useViewAsUserId } from "@/lib/view-as";
 
 /** The ranges the screens offer (custom ranges are API-only for now). */
 export type PresetRange = Exclude<StatsRange, "custom">;
@@ -35,54 +36,61 @@ export const RANGE_OPTIONS: { value: PresetRange; label: string }[] = [
 ];
 
 export function useOverview(range: PresetRange) {
+  const as = useViewAsUserId();
   return useQuery({
-    queryKey: queryKeys.overview({ range }),
-    queryFn: () => getOverview({ range }),
+    queryKey: scopedKey(queryKeys.overview({ range }), as),
+    queryFn: () => getOverview({ range }, as),
     placeholderData: keepPreviousData,
   });
 }
 
 /** weekStart: any date in the week (YYYY-MM-DD); undefined = this week. */
 export function useMuscleVolume(weekStart?: string) {
+  const as = useViewAsUserId();
   return useQuery({
-    queryKey: queryKeys.muscleVolume(weekStart),
-    queryFn: () => getMuscleVolume(weekStart),
+    queryKey: scopedKey(queryKeys.muscleVolume(weekStart), as),
+    queryFn: () => getMuscleVolume(weekStart, as),
     placeholderData: keepPreviousData,
   });
 }
 
 /** month: YYYY-MM; undefined = this month. */
 export function useCalendar(month?: string) {
+  const as = useViewAsUserId();
   return useQuery({
-    queryKey: queryKeys.calendar(month),
-    queryFn: () => getCalendar(month),
+    queryKey: scopedKey(queryKeys.calendar(month), as),
+    queryFn: () => getCalendar(month, as),
     placeholderData: keepPreviousData,
   });
 }
 
 /** Several months at once (a week can span two). */
 export function useCalendars(months: string[]) {
+  const as = useViewAsUserId();
   return useQueries({
     queries: months.map((month) => ({
-      queryKey: queryKeys.calendar(month),
-      queryFn: () => getCalendar(month),
+      queryKey: scopedKey(queryKeys.calendar(month), as),
+      queryFn: () => getCalendar(month, as),
     })),
   });
 }
 
 export function useExerciseStats(id: string, query: Partial<ExerciseStatsQuery>) {
+  const as = useViewAsUserId();
   return useQuery({
-    queryKey: queryKeys.exerciseStats(id, query),
-    queryFn: () => getExerciseStats(id, query),
+    queryKey: scopedKey(queryKeys.exerciseStats(id, query), as),
+    queryFn: () => getExerciseStats(id, query, as),
     placeholderData: keepPreviousData,
   });
 }
 
 export function useTrainedExercises(search: string) {
+  const as = useViewAsUserId();
   const query = { search: search.trim() || undefined, limit: 20 };
   return useInfiniteQuery({
-    queryKey: [...queryKeys.stats, "trained", query],
-    queryFn: ({ pageParam, signal }) => listTrainedExercises({ ...query, page: pageParam }, signal),
+    queryKey: scopedKey([...queryKeys.stats, "trained", query], as),
+    queryFn: ({ pageParam, signal }) =>
+      listTrainedExercises({ ...query, page: pageParam }, signal, as),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined,
@@ -93,17 +101,19 @@ export function useTrainedExercises(search: string) {
 // ─── Body weight ─────────────────────────────────────────────────────────────
 
 export function useBodyWeightTrend(range: PresetRange) {
+  const as = useViewAsUserId();
   return useQuery({
-    queryKey: queryKeys.bodyWeightTrend({ range }),
-    queryFn: () => getBodyWeightTrend({ range }),
+    queryKey: scopedKey(queryKeys.bodyWeightTrend({ range }), as),
+    queryFn: () => getBodyWeightTrend({ range }, as),
     placeholderData: keepPreviousData,
   });
 }
 
 export function useBodyWeightEntries() {
+  const as = useViewAsUserId();
   return useInfiniteQuery({
-    queryKey: queryKeys.bodyWeightList({ limit: 20 }),
-    queryFn: ({ pageParam }) => listBodyWeight({ page: pageParam, limit: 20 }),
+    queryKey: scopedKey(queryKeys.bodyWeightList({ limit: 20 }), as),
+    queryFn: ({ pageParam }) => listBodyWeight({ page: pageParam, limit: 20 }, as),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined,

@@ -59,3 +59,13 @@ export function toDateTimeLocal(iso: string): string {
 export function fromDateTimeLocal(value: string): string {
   return new Date(value).toISOString();
 }
+
+/** "today", "yesterday", "5 days ago", "3 weeks ago", "4 months ago" for a past ISO time. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const days = Math.floor((now - Date.parse(iso)) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}

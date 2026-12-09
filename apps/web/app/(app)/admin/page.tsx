@@ -9,7 +9,10 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 export default function AdminPage() {
   return (
     <>
-      <PageHeader title="Admin" description="Manage users and the shared exercise library." />
+      <PageHeader
+        title="Admin"
+        description="Monitor activity, manage users and the shared exercise library."
+      />
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
         <AdminView />
       </Suspense>

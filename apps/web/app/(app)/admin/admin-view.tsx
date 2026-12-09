@@ -1,10 +1,27 @@
 "use client";
 
-import type { AdminUserDto, ExerciseDto } from "@aurafit/shared";
+import {
+  ACTIVITY_SEGMENTS,
+  type ActivitySegment,
+  type AdminUserDto,
+  type AdminUserSort,
+  type ExerciseDto,
+} from "@aurafit/shared";
 import { cn } from "cn";
-import { Archive, ArchiveRestore, BookOpen, Pencil, Plus, Search, Users } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  BookOpen,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { SEGMENT_LABELS, SegmentBadge } from "@/components/admin/segment-badge";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
@@ -34,24 +51,45 @@ import {
 } from "@/hooks/use-admin";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useMe } from "@/hooks/use-me";
+import { timeAgo } from "@/lib/dates";
+import { AdminDashboard } from "./admin-dashboard";
+
+type Tab = "dashboard" | "users" | "exercises";
+const TABS: Tab[] = ["dashboard", "users", "exercises"];
 
 export function AdminView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = searchParams.get("tab") === "exercises" ? "exercises" : "users";
+  const param = searchParams.get("tab");
+  const tab: Tab = TABS.includes(param as Tab) ? (param as Tab) : "dashboard";
+  const segmentParam = searchParams.get("segment");
+  const segment = ACTIVITY_SEGMENTS.includes(segmentParam as ActivitySegment)
+    ? (segmentParam as ActivitySegment)
+    : undefined;
   return (
     <Tabs
       value={tab}
       onValueChange={(v) =>
-        router.replace(v === "exercises" ? "/admin?tab=exercises" : "/admin", { scroll: false })
+        router.replace(v === "dashboard" ? "/admin" : `/admin?tab=${v}`, { scroll: false })
       }
     >
       <TabsList className="mb-4">
-        <TabsTrigger value="users">Users</TabsTrigger>
-        <TabsTrigger value="exercises">Shared exercises</TabsTrigger>
+        <TabsTrigger value="dashboard" className="px-3">
+          Dashboard
+        </TabsTrigger>
+        <TabsTrigger value="users" className="px-3">
+          Users
+        </TabsTrigger>
+        <TabsTrigger value="exercises" className="px-3">
+          Shared exercises
+        </TabsTrigger>
       </TabsList>
+      <TabsContent value="dashboard">
+        <AdminDashboard />
+      </TabsContent>
       <TabsContent value="users">
-        <UsersPanel />
+        {/* Keyed so a dashboard link with another segment starts from that filter. */}
+        <UsersPanel key={segment ?? "all"} initialSegment={segment} />
       </TabsContent>
       <TabsContent value="exercises">
         <ExercisesPanel />
@@ -106,12 +144,30 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "SUSPENDED", label: "Suspended" },
 ];
 
-function UsersPanel() {
+type SegmentFilter = ActivitySegment | "all";
+const SEGMENT_OPTIONS: { value: SegmentFilter; label: string }[] = [
+  { value: "all", label: "Everyone" },
+  ...ACTIVITY_SEGMENTS.map((s) => ({ value: s, label: SEGMENT_LABELS[s] })),
+];
+const SORT_OPTIONS: { value: AdminUserSort; label: string }[] = [
+  { value: "newest", label: "Newest" },
+  { value: "last-active", label: "Last active" },
+  { value: "most-active", label: "Most active" },
+];
+
+function UsersPanel({ initialSegment }: { initialSegment?: ActivitySegment }) {
   const me = useMe();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [segment, setSegment] = useState<SegmentFilter>(initialSegment ?? "all");
+  const [sort, setSort] = useState<AdminUserSort>(initialSegment ? "most-active" : "newest");
   const debounced = useDebouncedValue(search);
-  const users = useAdminUsers({ search: debounced, status });
+  const users = useAdminUsers({
+    search: debounced,
+    status,
+    sort,
+    segment: segment === "all" ? undefined : segment,
+  });
   const setSuspended = useSetUserSuspended();
   const [confirm, setConfirm] = useState<AdminUserDto | null>(null);
 
@@ -139,6 +195,13 @@ function UsersPanel() {
     <div className="grid gap-4">
       <SearchBox label="Search by name or email" value={search} onChange={setSearch} />
       <RangeChips label="Status" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
+      <RangeChips
+        label="Training"
+        options={SEGMENT_OPTIONS}
+        value={segment}
+        onChange={setSegment}
+      />
+      <RangeChips label="Sort" options={SORT_OPTIONS} value={sort} onChange={setSort} />
       {users.isError ? (
         <ErrorState message={users.error.message} onRetry={() => users.refetch()} />
       ) : !users.data ? (
@@ -147,7 +210,9 @@ function UsersPanel() {
         <EmptyState
           icon={Users}
           title="No users found"
-          description={debounced ? `Nobody matches “${debounced}”.` : "No users with this status."}
+          description={
+            debounced ? `Nobody matches “${debounced}”.` : "No users match these filters."
+          }
         />
       ) : (
         <>
@@ -162,9 +227,19 @@ function UsersPanel() {
                   key={u.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
-                      <span className="truncate">{u.name}</span>
+                      <Link
+                        href={`/admin/users/${u.id}`}
+                        className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-md truncate outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <span className="truncate">{u.name}</span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                      <SegmentBadge segment={u.segment} />
                       {u.role === "ADMIN" ? <Badge>Admin</Badge> : null}
                       {u.status === "SUSPENDED" ? (
                         <Badge variant="destructive">Suspended</Badge>
@@ -179,7 +254,14 @@ function UsersPanel() {
                         month: "short",
                         day: "numeric",
                       })}{" "}
-                      · {u.workoutCount} {u.workoutCount === 1 ? "workout" : "workouts"}
+                      · {u.workoutCount} {u.workoutCount === 1 ? "workout" : "workouts"} (
+                      {u.workoutsLast30Days} in 30 days)
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {u.lastWorkoutAt
+                        ? `Last workout ${timeAgo(u.lastWorkoutAt)}`
+                        : "No workout yet"}{" "}
+                      · {u.lastLoginAt ? `last login ${timeAgo(u.lastLoginAt)}` : "never logged in"}
                     </p>
                   </div>
                   {canChange ? (

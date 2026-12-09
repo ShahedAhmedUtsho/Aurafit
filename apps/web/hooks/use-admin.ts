@@ -2,6 +2,7 @@
 
 import type {
   AdminExerciseListQuery,
+  AdminOverviewRange,
   AdminUserListQuery,
   ExerciseUpdateInput,
 } from "@aurafit/shared";
@@ -9,12 +10,16 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import {
   archiveSharedExercise,
   createSharedExercise,
+  getAdminOverview,
+  getAdminUser,
   listAdminUsers,
+  listUserRoutines,
   listSharedExercises,
   restoreSharedExercise,
   suspendUser,
@@ -27,10 +32,14 @@ const PAGE_SIZE = 25;
 const nextPage = (last: { meta: { page: number; totalPages: number } }) =>
   last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined;
 
-export function useAdminUsers(filters: Pick<AdminUserListQuery, "status"> & { search: string }) {
+export function useAdminUsers(
+  filters: Pick<AdminUserListQuery, "status" | "sort" | "segment"> & { search: string },
+) {
   const query = {
     search: filters.search.trim() || undefined,
     status: filters.status,
+    sort: filters.sort,
+    segment: filters.segment,
     limit: PAGE_SIZE,
   };
   return useInfiniteQuery({
@@ -47,7 +56,32 @@ export function useSetUserSuspended() {
   return useMutation({
     mutationFn: ({ id, suspended }: { id: string; suspended: boolean }) =>
       suspended ? suspendUser(id) : unsuspendUser(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+    // The list, the user's page and the dashboard counts all show the status.
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+        qc.invalidateQueries({ queryKey: ["admin", "user"] }),
+        qc.invalidateQueries({ queryKey: ["admin", "overview"] }),
+      ]),
+  });
+}
+
+export function useAdminOverview(range: AdminOverviewRange) {
+  return useQuery({
+    queryKey: queryKeys.adminOverview({ range }),
+    queryFn: () => getAdminOverview({ range }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAdminUser(id: string) {
+  return useQuery({ queryKey: queryKeys.adminUser(id), queryFn: () => getAdminUser(id) });
+}
+
+export function useAdminUserRoutines(id: string) {
+  return useQuery({
+    queryKey: queryKeys.adminUserRoutines(id),
+    queryFn: () => listUserRoutines(id),
   });
 }
 

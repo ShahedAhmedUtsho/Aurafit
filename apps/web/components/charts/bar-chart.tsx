@@ -22,6 +22,7 @@ export function BarChart({
   formatValue,
   color = "var(--chart-1)",
   height = 200,
+  integer = false,
 }: {
   data: BarDatum[];
   label: string;
@@ -30,11 +31,13 @@ export function BarChart({
   formatValue: (value: number) => string;
   color?: string;
   height?: number;
+  /** Whole-number values (counts): axis ticks are whole numbers too. */
+  integer?: boolean;
 }) {
   const { ref, width } = useChartWidth<HTMLDivElement>();
   const { active, setActive, focusProps } = useActivePoint(data.length);
 
-  const ticks = niceTicks(0, Math.max(...data.map((d) => d.value), 0));
+  const ticks = niceTicks(0, Math.max(...data.map((d) => d.value), 0), 4, integer ? 1 : 0);
   const plotW = Math.max(0, width - M.left - M.right);
   const plotH = height - M.top - M.bottom;
   const y = linear([0, ticks.at(-1)!], [M.top + plotH, M.top]);

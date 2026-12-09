@@ -41,6 +41,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 import { todayIn } from "@/lib/dates";
 import { displayWeight, toKg, unitLabel, type WeightUnit } from "@/lib/units";
+import { useViewAs } from "@/lib/view-as";
 
 const TREND_RANGES: { value: PresetRange; label: string }[] = [
   { value: "month", label: "This month" },
@@ -49,6 +50,7 @@ const TREND_RANGES: { value: PresetRange; label: string }[] = [
 ];
 
 export function BodyWeightView() {
+  const view = useViewAs();
   const me = useMe();
   if (me.isError) return <ErrorState message={me.error.message} onRetry={() => me.refetch()} />;
   if (!me.data) return <Skeleton className="h-96 rounded-xl" />;
@@ -57,7 +59,7 @@ export function BodyWeightView() {
   return (
     <div className="grid gap-6">
       <Button variant="ghost" asChild className="w-fit">
-        <Link href="/progress">
+        <Link href={view.href("/progress")}>
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Progress
         </Link>
@@ -68,10 +70,14 @@ export function BodyWeightView() {
           Weigh in at the same time of day; the 7-day average smooths out daily swings.
         </p>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
-        <EntryForm unit={unit} today={todayIn(timezone)} />
+      {view.readOnly ? (
         <Trend unit={unit} />
-      </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+          <EntryForm unit={unit} today={todayIn(timezone)} />
+          <Trend unit={unit} />
+        </div>
+      )}
       <Entries unit={unit} />
     </div>
   );
@@ -270,6 +276,7 @@ function Trend({ unit }: { unit: WeightUnit }) {
 }
 
 function Entries({ unit }: { unit: WeightUnit }) {
+  const { readOnly } = useViewAs();
   const entries = useBodyWeightEntries();
   const del = useDeleteBodyWeight();
   const [deleting, setDeleting] = useState<BodyWeightEntryDto | null>(null);
@@ -307,14 +314,16 @@ function Entries({ unit }: { unit: WeightUnit }) {
                 <span className="font-medium tabular-nums">
                   {displayWeight(e.weightKg, unit)} {unitLabel(unit)}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete the entry for ${longDate(e.date)}`}
-                  onClick={() => setDeleting(e)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
+                {readOnly ? null : (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete the entry for ${longDate(e.date)}`}
+                    onClick={() => setDeleting(e)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                )}
               </span>
             </li>
           ))}

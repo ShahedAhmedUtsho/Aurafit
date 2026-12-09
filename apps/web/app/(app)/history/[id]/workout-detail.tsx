@@ -52,8 +52,10 @@ import { ApiError } from "@/lib/api/client";
 import { formatWorkoutDate, fromDateTimeLocal, toDateTimeLocal } from "@/lib/dates";
 import { displayWeight, toKg, unitLabel, type WeightUnit } from "@/lib/units";
 import { formatDuration, formatSet, formatVolume, PR_LABELS } from "@/lib/workout/format";
+import { useViewAs } from "@/lib/view-as";
 
 export function WorkoutDetail({ id }: { id: string }) {
+  const view = useViewAs();
   const workout = useWorkout(id);
   const me = useMe();
   const [editing, setEditing] = useState(false);
@@ -69,7 +71,7 @@ export function WorkoutDetail({ id }: { id: string }) {
         description="It may have been deleted."
         action={
           <Button asChild>
-            <Link href="/history">Back to history</Link>
+            <Link href={view.href("/history")}>Back to history</Link>
           </Button>
         }
       />
@@ -104,7 +106,7 @@ export function WorkoutDetail({ id }: { id: string }) {
   return (
     <div className="grid gap-6">
       <Button variant="ghost" asChild className="w-fit">
-        <Link href="/history">
+        <Link href={view.href("/history")}>
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           History
         </Link>
@@ -119,16 +121,18 @@ export function WorkoutDetail({ id }: { id: string }) {
             <p className="mt-1 text-muted-foreground">{formatWorkoutDate(w.startedAt)}</p>
             {w.notes ? <p className="mt-2 whitespace-pre-line text-sm">{w.notes}</p> : null}
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <Pencil data-icon="inline-start" aria-hidden="true" />
-              Edit
-            </Button>
-            <Button variant="outline" onClick={() => setConfirmDelete(true)}>
-              <Trash2 data-icon="inline-start" aria-hidden="true" />
-              Delete
-            </Button>
-          </div>
+          {view.readOnly ? null : (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Edit
+              </Button>
+              <Button variant="outline" onClick={() => setConfirmDelete(true)}>
+                <Trash2 data-icon="inline-start" aria-hidden="true" />
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -329,6 +333,7 @@ function ExerciseSets({
   unit: WeightUnit;
   editable: boolean;
 }) {
+  const view = useViewAs();
   const [editingSet, setEditingSet] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<SetDto | null>(null);
   const del = useDeletePastSet(workoutId);
@@ -342,7 +347,7 @@ function ExerciseSets({
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="text-base">
           <Link
-            href={`/progress/exercises/${exercise.id}`}
+            href={view.href(`/progress/exercises/${exercise.id}`)}
             className="rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {exercise.name}

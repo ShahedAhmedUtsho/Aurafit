@@ -2,7 +2,7 @@
 
 import type { SetUpdateInput, WorkoutUpdateInput } from "@aurafit/shared";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/api/keys";
+import { queryKeys, scopedKey } from "@/lib/api/keys";
 import {
   deleteSet,
   deleteWorkout,
@@ -11,13 +11,15 @@ import {
   updateSet,
   updateWorkout,
 } from "@/lib/api/workouts";
+import { useViewAsUserId } from "@/lib/view-as";
 
 /** Finished workouts, newest first, a page at a time. */
 export function useWorkoutHistory(pageSize = 20) {
+  const as = useViewAsUserId();
   const query = { limit: pageSize };
   return useInfiniteQuery({
-    queryKey: queryKeys.workouts(query),
-    queryFn: ({ pageParam }) => listWorkouts({ ...query, page: pageParam }),
+    queryKey: scopedKey(queryKeys.workouts(query), as),
+    queryFn: ({ pageParam }) => listWorkouts({ ...query, page: pageParam }, as),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined,
@@ -33,7 +35,11 @@ export function useLatestWorkout() {
 }
 
 export function useWorkout(id: string) {
-  return useQuery({ queryKey: queryKeys.workout(id), queryFn: () => getWorkout(id) });
+  const as = useViewAsUserId();
+  return useQuery({
+    queryKey: scopedKey(queryKeys.workout(id), as),
+    queryFn: () => getWorkout(id, as),
+  });
 }
 
 /** History, stats and records all depend on past workouts. */

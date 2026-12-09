@@ -34,19 +34,21 @@ import {
   type PresetRange,
 } from "@/hooks/use-stats";
 import { formatDuration, formatVolume, PR_LABELS, recordValue } from "@/lib/workout/format";
+import { useViewAs } from "@/lib/view-as";
 
 export function ProgressView() {
+  const view = useViewAs();
   return (
     <div className="grid gap-6">
       <div className="grid gap-3 sm:grid-cols-2">
         <LinkCard
-          href="/progress/body-weight"
+          href={view.href("/progress/body-weight")}
           icon={<Scale />}
           title="Body weight"
           text="Log your weight and see the trend."
         />
         <LinkCard
-          href="/history"
+          href={view.href("/history")}
           icon={<History />}
           title="History"
           text="Every finished workout, as a list or calendar."
@@ -90,6 +92,7 @@ function LinkCard({
 }
 
 function PeriodSummary() {
+  const view = useViewAs();
   const [range, setRange] = useState<PresetRange>("month");
   const overview = useOverview(range);
   const me = useMe();
@@ -148,7 +151,7 @@ function PeriodSummary() {
                   {overview.data.recentPersonalRecords.map((r) => (
                     <li key={r.id}>
                       <Link
-                        href={`/progress/exercises/${r.exerciseId}`}
+                        href={view.href(`/progress/exercises/${r.exerciseId}`)}
                         className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
                         <span className="min-w-0">
@@ -174,6 +177,7 @@ function PeriodSummary() {
 }
 
 function TrainedExercises() {
+  const view = useViewAs();
   const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search);
   const list = useTrainedExercises(debounced);
@@ -193,9 +197,11 @@ function TrainedExercises() {
           title="No exercise progress yet"
           description="Finish a workout and each exercise you logged gets its own charts: estimated 1RM, top weight, volume and records."
           action={
-            <Button asChild>
-              <Link href="/workout">Start a workout</Link>
-            </Button>
+            view.readOnly ? undefined : (
+              <Button asChild>
+                <Link href="/workout">Start a workout</Link>
+              </Button>
+            )
           }
         />
       ) : (
@@ -231,7 +237,7 @@ function TrainedExercises() {
               {items.map((e) => (
                 <li key={e.exerciseId}>
                   <Link
-                    href={`/progress/exercises/${e.exerciseId}`}
+                    href={view.href(`/progress/exercises/${e.exerciseId}`)}
                     className="flex min-h-16 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <span className="min-w-0">

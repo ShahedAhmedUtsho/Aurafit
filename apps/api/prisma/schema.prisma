@@ -87,6 +87,7 @@ enum SecurityEventType {
   ROLE_CHANGED
   ACCOUNT_SUSPENDED
   ACCOUNT_UNSUSPENDED
+  ADMIN_VIEWED_USER
 }
 
 // ─── Accounts ──────────────────────────────────────────────────────────────
@@ -111,6 +112,7 @@ model User {
   personalRecords   PersonalRecord[]
   bodyWeightEntries BodyWeightEntry[]
   securityEvents    SecurityEvent[]
+  adminActions      SecurityEvent[]   @relation("SecurityEventActor")
   sessions          Session[]
   accounts          Account[]
 }
@@ -374,13 +376,17 @@ model SecurityEvent {
   id        String            @id @default(cuid())
   // Nullable: failed logins may have no user, and ACCOUNT_DELETED must outlive the user.
   userId    String?
+  // The admin who did it (suspend, role change, viewing a user's data); null for the user's own actions.
+  actorId   String?
   type      SecurityEventType
   ip        String?
   userAgent String?
   createdAt DateTime          @default(now())
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actor User? @relation("SecurityEventActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+  @@index([actorId, createdAt])
   @@index([createdAt])
 }

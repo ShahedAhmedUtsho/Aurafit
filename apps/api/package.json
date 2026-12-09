@@ -15,7 +15,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset && prisma db seed"
+    "db:reset": "prisma migrate reset && prisma db seed",
+    "user:role": "tsx --env-file-if-exists=.env src/scripts/set-role.ts"
   },
   "dependencies": {
     "@aurafit/shared": "^0.1.0",

@@ -13,6 +13,7 @@ import type {
   WorkoutStartInput,
   WorkoutUpdateInput,
 } from "@aurafit/shared";
+import { scopedApiPath } from "@/lib/view-as-paths";
 import { api, apiPage } from "./client";
 
 const sets = (workoutId: string, workoutExerciseId: string) =>
@@ -25,10 +26,12 @@ export const startWorkout = (input: WorkoutStartInput = {}) =>
 /** null when no workout is in progress. */
 export const getActiveWorkout = () => api<ActiveWorkoutDto | null>("/workouts/active");
 
-export const listWorkouts = (query: Partial<WorkoutListQuery> = {}) =>
-  apiPage<WorkoutListItemDto>("/workouts", { query });
+/** `as`: a user id, for an admin viewing that user (read-only). */
+export const listWorkouts = (query: Partial<WorkoutListQuery> = {}, as?: string | null) =>
+  apiPage<WorkoutListItemDto>(scopedApiPath("/workouts", as), { query });
 
-export const getWorkout = (id: string) => api<WorkoutDetailDto>(`/workouts/${id}`);
+export const getWorkout = (id: string, as?: string | null) =>
+  api<WorkoutDetailDto>(scopedApiPath(`/workouts/${id}`, as));
 
 export const updateWorkout = (id: string, input: WorkoutUpdateInput) =>
   api<WorkoutDetailDto>(`/workouts/${id}`, { method: "PATCH", body: input });

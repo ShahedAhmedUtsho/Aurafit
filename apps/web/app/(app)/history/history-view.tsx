@@ -23,10 +23,12 @@ import {
   weekdayIndex,
 } from "@/lib/dates";
 import { formatDuration, formatVolume } from "@/lib/workout/format";
+import { useViewAs } from "@/lib/view-as";
 
 type Tab = "list" | "calendar";
 
 export function HistoryView() {
+  const view = useViewAs();
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab: Tab = searchParams.get("view") === "calendar" ? "calendar" : "list";
@@ -35,7 +37,9 @@ export function HistoryView() {
     <Tabs
       value={tab}
       onValueChange={(v) =>
-        router.replace(v === "calendar" ? "/history?view=calendar" : "/history", { scroll: false })
+        router.replace(view.href(v === "calendar" ? "/history?view=calendar" : "/history"), {
+          scroll: false,
+        })
       }
     >
       <TabsList className="mb-4">
@@ -57,21 +61,25 @@ export function HistoryView() {
 }
 
 function NoWorkouts() {
+  const { readOnly } = useViewAs();
   return (
     <EmptyState
       icon={History}
       title="No workouts yet"
       description="Every workout you finish is saved here, with its sets, volume and records."
       action={
-        <Button asChild>
-          <Link href="/workout">Start a workout</Link>
-        </Button>
+        readOnly ? undefined : (
+          <Button asChild>
+            <Link href="/workout">Start a workout</Link>
+          </Button>
+        )
       }
     />
   );
 }
 
 function WorkoutList() {
+  const view = useViewAs();
   const history = useWorkoutHistory();
   const me = useMe();
 
@@ -102,7 +110,7 @@ function WorkoutList() {
         {workouts.map((w) => (
           <li key={w.id}>
             <Link
-              href={`/history/${w.id}`}
+              href={view.href(`/history/${w.id}`)}
               className="flex min-h-16 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <span className="min-w-0">
@@ -153,6 +161,7 @@ function WorkoutList() {
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function MonthCalendar() {
+  const view = useViewAs();
   const me = useMe();
   const [month, setMonth] = useState<string | undefined>();
   const [selected, setSelected] = useState<string | null>(null);
@@ -279,7 +288,7 @@ function MonthCalendar() {
           {selectedWorkouts.map((w) => (
             <li key={w.id}>
               <Link
-                href={`/history/${w.id}`}
+                href={view.href(`/history/${w.id}`)}
                 className="flex min-h-14 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span>

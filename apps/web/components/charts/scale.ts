@@ -1,7 +1,10 @@
 /** Small chart maths, so the charts need no library. */
 
-/** "Nice" round tick values covering [min, max], about `count` of them. */
-export function niceTicks(min: number, max: number, count = 4): number[] {
+/**
+ * "Nice" round tick values covering [min, max], about `count` of them.
+ * `minStep`: e.g. 1 for counts, so there is never a tick at half a workout.
+ */
+export function niceTicks(min: number, max: number, count = 4, minStep = 0): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
   if (min === max) {
     const pad = Math.abs(min) * 0.1 || 1;
@@ -10,7 +13,10 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   }
   const rough = (max - min) / Math.max(1, count);
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough) ?? power * 10;
+  const step = Math.max(
+    minStep,
+    [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= rough) ?? power * 10,
+  );
   const start = Math.floor(min / step) * step;
   const end = Math.ceil(max / step) * step;
   const ticks: number[] = [];

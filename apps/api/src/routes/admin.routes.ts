@@ -1,9 +1,22 @@
 import {
   adminExerciseListQuerySchema,
+  adminOverviewQuerySchema,
+  adminUserExerciseParamsSchema,
   adminUserListQuerySchema,
+  adminUserParamsSchema,
+  adminUserWorkoutParamsSchema,
+  bodyWeightListQuerySchema,
+  bodyWeightTrendQuerySchema,
+  calendarQuerySchema,
   exerciseCreateSchema,
+  exerciseStatsQuerySchema,
   exerciseUpdateSchema,
   idParamSchema,
+  muscleVolumeQuerySchema,
+  routineListQuerySchema,
+  statsRangeQuerySchema,
+  trainedExercisesQuerySchema,
+  workoutListQuerySchema,
 } from "@aurafit/shared";
 import { Router } from "express";
 import * as a from "../controllers/admin.controller.js";
@@ -34,7 +47,76 @@ adminRouter.post(
   c.restoreSharedExercise,
 );
 
+// Monitoring: activity across all users.
+adminRouter.get("/overview", validate({ query: adminOverviewQuerySchema }), a.getOverview);
+
 // Users.
 adminRouter.get("/users", validate({ query: adminUserListQuerySchema }), a.listUsers);
+adminRouter.get("/users/:id", validate({ params: idParamSchema }), a.getUser);
 adminRouter.post("/users/:id/suspend", validate({ params: idParamSchema }), a.suspendUser);
 adminRouter.post("/users/:id/unsuspend", validate({ params: idParamSchema }), a.unsuspendUser);
+
+// Read-only views of one user's data (GET only; the same services as the user's own screens).
+const viewed = [validate({ params: adminUserParamsSchema }), a.requireViewedUser];
+const viewedWith = (
+  params: typeof adminUserWorkoutParamsSchema | typeof adminUserExerciseParamsSchema,
+) => [validate({ params }), a.requireViewedUser];
+adminRouter.get(
+  "/users/:id/stats/overview",
+  ...viewed,
+  validate({ query: statsRangeQuerySchema }),
+  a.viewOverview,
+);
+adminRouter.get(
+  "/users/:id/stats/muscle-volume",
+  ...viewed,
+  validate({ query: muscleVolumeQuerySchema }),
+  a.viewMuscleVolume,
+);
+adminRouter.get(
+  "/users/:id/stats/exercises",
+  ...viewed,
+  validate({ query: trainedExercisesQuerySchema }),
+  a.viewTrainedExercises,
+);
+adminRouter.get(
+  "/users/:id/stats/exercises/:exerciseId",
+  ...viewedWith(adminUserExerciseParamsSchema),
+  validate({ query: exerciseStatsQuerySchema }),
+  a.viewExerciseStats,
+);
+adminRouter.get(
+  "/users/:id/stats/calendar",
+  ...viewed,
+  validate({ query: calendarQuerySchema }),
+  a.viewCalendar,
+);
+adminRouter.get(
+  "/users/:id/workouts",
+  ...viewed,
+  validate({ query: workoutListQuerySchema }),
+  a.viewWorkouts,
+);
+adminRouter.get(
+  "/users/:id/workouts/:workoutId",
+  ...viewedWith(adminUserWorkoutParamsSchema),
+  a.viewWorkout,
+);
+adminRouter.get(
+  "/users/:id/routines",
+  ...viewed,
+  validate({ query: routineListQuerySchema }),
+  a.viewRoutines,
+);
+adminRouter.get(
+  "/users/:id/body-weight",
+  ...viewed,
+  validate({ query: bodyWeightListQuerySchema }),
+  a.viewBodyWeight,
+);
+adminRouter.get(
+  "/users/:id/body-weight/trend",
+  ...viewed,
+  validate({ query: bodyWeightTrendQuerySchema }),
+  a.viewBodyWeightTrend,
+);

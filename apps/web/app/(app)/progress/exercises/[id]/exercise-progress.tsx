@@ -25,6 +25,7 @@ import { useExerciseStats } from "@/hooks/use-stats";
 import { ApiError } from "@/lib/api/client";
 import { displayWeight, unitLabel, type WeightUnit } from "@/lib/units";
 import { formatClock, formatSet, formatVolume, PR_LABELS, recordValue } from "@/lib/workout/format";
+import { useViewAs } from "@/lib/view-as";
 
 type RangeChoice = "all" | Exclude<StatsRange, "custom" | "week">;
 const RANGES: { value: RangeChoice; label: string }[] = [
@@ -35,6 +36,7 @@ const RANGES: { value: RangeChoice; label: string }[] = [
 ];
 
 export function ExerciseProgress({ id }: { id: string }) {
+  const view = useViewAs();
   const [range, setRange] = useState<RangeChoice>("all");
   const stats = useExerciseStats(id, range === "all" ? {} : { range });
   const me = useMe();
@@ -47,7 +49,7 @@ export function ExerciseProgress({ id }: { id: string }) {
         description="It may have been deleted."
         action={
           <Button asChild>
-            <Link href="/progress">Back to progress</Link>
+            <Link href={view.href("/progress")}>Back to progress</Link>
           </Button>
         }
       />
@@ -74,7 +76,7 @@ export function ExerciseProgress({ id }: { id: string }) {
   return (
     <div className="grid gap-6">
       <Button variant="ghost" asChild className="w-fit">
-        <Link href="/progress">
+        <Link href={view.href("/progress")}>
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Progress
         </Link>
@@ -313,6 +315,7 @@ function Charts({
 }
 
 function RecordHistory({ data, unit }: { data: ExerciseStatsDto; unit: WeightUnit }) {
+  const view = useViewAs();
   const [showAll, setShowAll] = useState(false);
   const records = showAll ? data.personalRecords : data.personalRecords.slice(0, 8);
   return (
@@ -328,7 +331,7 @@ function RecordHistory({ data, unit }: { data: ExerciseStatsDto; unit: WeightUni
           {records.map((r) => (
             <li key={r.id}>
               <Link
-                href={`/history/${r.workoutId}`}
+                href={view.href(`/history/${r.workoutId}`)}
                 className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="min-w-0">
@@ -361,6 +364,7 @@ function RecordHistory({ data, unit }: { data: ExerciseStatsDto; unit: WeightUni
 }
 
 function LastSessions({ data, unit }: { data: ExerciseStatsDto; unit: WeightUnit }) {
+  const view = useViewAs();
   return (
     <Card>
       <CardHeader>
@@ -377,7 +381,7 @@ function LastSessions({ data, unit }: { data: ExerciseStatsDto; unit: WeightUnit
             return (
               <li key={s.workoutId}>
                 <Link
-                  href={`/history/${s.workoutId}`}
+                  href={view.href(`/history/${s.workoutId}`)}
                   className="grid gap-0.5 rounded-lg px-2 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <span className="flex flex-wrap items-baseline justify-between gap-2">

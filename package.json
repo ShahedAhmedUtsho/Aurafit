@@ -25,6 +25,7 @@
     "db:seed": "npm run db:seed -w @aurafit/api",
     "db:studio": "npm run db:studio -w @aurafit/api",
     "db:reset": "npm run db:reset -w @aurafit/api",
+    "user:role": "npm run user:role -w @aurafit/api --",
     "predev": "npm run build -w @aurafit/shared",
     "test:e2e": "npm run test:e2e -w apps/web"
   },
