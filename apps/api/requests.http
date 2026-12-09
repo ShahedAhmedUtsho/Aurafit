@@ -1,0 +1,107 @@
+# AuraFit API — manual requests.
+# Works with the VS Code "REST Client" extension or JetBrains HTTP Client.
+# Cookies are remembered between requests, so after signing in, /me just works.
+#
+# 1. Start everything:   docker compose up -d db   then   npm run dev
+# 2. Run "Sign up", then copy the "Verify email" link printed in the API console
+#    (the [api] lines in the npm run dev output) and open it in your browser,
+#    or paste its token into "Verify email" below.
+# 3. Run "Sign in", then "Me".
+#
+# Requests go through the web app (port 3000), exactly like the browser: Next.js
+# forwards /api/* to the API, so cookies are same-origin.
+
+@baseUrl = http://localhost:3000
+@origin = http://localhost:3000
+@email = lifter@example.com
+@password = correct-horse-battery
+
+### Health
+GET {{baseUrl}}/api/v1/health
+
+### Sign up (sends a verification email: printed in the API console in development)
+POST {{baseUrl}}/api/v1/auth/sign-up/email
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "name": "Test Lifter",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Verify email (paste the token from the link in the API console)
+GET {{baseUrl}}/api/v1/auth/verify-email?token=PASTE_TOKEN_HERE
+
+### Sign in (fails with 403 EMAIL_NOT_VERIFIED until the email is verified)
+POST {{baseUrl}}/api/v1/auth/sign-in/email
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Me (401 when not signed in)
+GET {{baseUrl}}/api/v1/me
+
+### Current session (Better Auth)
+GET {{baseUrl}}/api/v1/auth/get-session
+
+### Change password (logs out your other devices)
+POST {{baseUrl}}/api/v1/auth/change-password
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "currentPassword": "{{password}}",
+  "newPassword": "another-strong-password",
+  "revokeOtherSessions": true
+}
+
+### Forgot password (always 200; the reset link is printed in the API console)
+POST {{baseUrl}}/api/v1/auth/request-password-reset
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "email": "{{email}}",
+  "redirectTo": "http://localhost:3000/reset-password"
+}
+
+### Reset password (token = the part after /reset-password/ in the emailed link; valid 1 hour)
+POST {{baseUrl}}/api/v1/auth/reset-password
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "token": "PASTE_TOKEN_HERE",
+  "newPassword": "brand-new-password"
+}
+
+### Sign out
+POST {{baseUrl}}/api/v1/auth/sign-out
+Content-Type: application/json
+Origin: {{origin}}
+
+{}
+
+### Delete my account and all my data (requires your current password; cannot be undone)
+DELETE {{baseUrl}}/api/v1/me
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "password": "{{password}}"
+}
+
+### Demo user (password = DEMO_USER_PASSWORD in apps/api/.env, then run npm run db:seed)
+POST {{baseUrl}}/api/v1/auth/sign-in/email
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "email": "demo@aurafit.local",
+  "password": "PASTE_DEMO_USER_PASSWORD"
+}

@@ -90,7 +90,8 @@ enum SecurityEventType {
 }
 
 // ─── Accounts ──────────────────────────────────────────────────────────────
-// Better Auth adds Session, Account and Verification in phase 3.
+// User, Session, Account, Verification and RateLimit follow Better Auth's core schema
+// (better-auth 1.7). role and status are server-owned fields (never set by clients).
 
 model User {
   id            String     @id @default(cuid())
@@ -110,6 +111,64 @@ model User {
   personalRecords   PersonalRecord[]
   bodyWeightEntries BodyWeightEntry[]
   securityEvents    SecurityEvent[]
+  sessions          Session[]
+  accounts          Account[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Login methods. Email + password uses providerId "credential" with the scrypt hash in `password`.
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Email verification and password reset tokens.
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+/// Better Auth rate-limit counters (database storage survives restarts).
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
 }
 
 model UserSettings {

@@ -18,12 +18,16 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    // Test files share one database; run them one at a time.
+    fileParallelism: false,
     globalSetup: ["tests/global-setup.ts"],
     env: {
       NODE_ENV: "test",
       DATABASE_URL: testDatabaseUrl,
       FRONTEND_URL: "http://localhost:3000",
       LOG_LEVEL: "silent",
+      BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters-long",
+      TRUST_PROXY: "loopback", // lets each test pick its client IP via X-Forwarded-For
     },
   },
 });

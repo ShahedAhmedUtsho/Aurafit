@@ -4,6 +4,7 @@ import { parseEnv } from "../src/config/env.js";
 const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/aurafit",
   FRONTEND_URL: "http://localhost:3000",
+  BETTER_AUTH_SECRET: "x".repeat(32),
 };
 
 describe("parseEnv", () => {
@@ -25,6 +26,27 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...valid, FRONTEND_URL: "http://localhost:3000/" }).FRONTEND_URL).toBe(
       "http://localhost:3000",
     );
+  });
+
+  it("requires a BETTER_AUTH_SECRET of at least 32 characters", () => {
+    expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "too-short" })).toThrowError(
+      /BETTER_AUTH_SECRET: must be at least 32 characters/,
+    );
+  });
+
+  it("requires RESEND_API_KEY in production", () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: "production" })).toThrowError(
+      /RESEND_API_KEY: is required in production/,
+    );
+    expect(parseEnv({ ...valid, NODE_ENV: "production", RESEND_API_KEY: "re_123" }).NODE_ENV).toBe(
+      "production",
+    );
+  });
+
+  it("parses TRUST_PROXY as a hop count, boolean or name", () => {
+    expect(parseEnv({ ...valid, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+    expect(parseEnv({ ...valid, TRUST_PROXY: "false" }).TRUST_PROXY).toBe(false);
+    expect(parseEnv(valid).TRUST_PROXY).toBe("loopback");
   });
 
   it("rejects a non-PostgreSQL DATABASE_URL", () => {

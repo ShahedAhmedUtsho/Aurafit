@@ -9,6 +9,8 @@
  *
  * Run: npm run db:seed
  */
+import { PASSWORD_MIN_LENGTH } from "@aurafit/shared";
+import { hashPassword } from "better-auth/crypto";
 import type { Prisma } from "../src/generated/prisma/client.js";
 import type { PersonalRecordType } from "../src/generated/prisma/enums.js";
 import { prisma } from "../src/lib/prisma.js";
@@ -219,7 +221,20 @@ function computePersonalRecords(
   return records;
 }
 
-async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>) {
+/**
+ * The demo login: a Better Auth "credential" account holding a scrypt hash made
+ * with Better Auth's own hashPassword, so normal email + password sign-in works.
+ */
+async function demoPasswordHash(): Promise<string | null> {
+  const password = process.env.DEMO_USER_PASSWORD;
+  if (!password) return null;
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    throw new Error(`DEMO_USER_PASSWORD must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+  }
+  return hashPassword(password);
+}
+
+async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>, passwordHash: string | null) {
   const random = createRandom(42);
 
   const user = await tx.user.upsert({
@@ -237,6 +252,20 @@ async function seedDemoUser(tx: Tx, exerciseIds: Map<string, string>) {
     update: {},
     create: { userId: user.id },
   });
+
+  // Login: replace the credential account and end any old sessions.
+  await tx.session.deleteMany({ where: { userId: user.id } });
+  await tx.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
+  if (passwordHash) {
+    await tx.account.create({
+      data: {
+        userId: user.id,
+        providerId: "credential",
+        accountId: user.id,
+        password: passwordHash,
+      },
+    });
+  }
 
   // Wipe previous demo data so re-running gives the same result (cascades sets and PRs).
   await tx.workout.deleteMany({ where: { userId: user.id } });
@@ -422,12 +451,20 @@ async function main() {
     console.log("NODE_ENV=production: skipping DEMO user.");
     return;
   }
-  const demo = await prisma.$transaction((tx) => seedDemoUser(tx, shared.exerciseIds), TX_OPTIONS);
+  const passwordHash = await demoPasswordHash();
+  const demo = await prisma.$transaction(
+    (tx) => seedDemoUser(tx, shared.exerciseIds, passwordHash),
+    TX_OPTIONS,
+  );
   console.log(
     `Seeded DEMO user ${DEMO_EMAIL}: ${demo.workouts} workouts, ${demo.sets} working sets, ` +
       `${demo.prs} PRs, ${demo.bodyWeights} body weight entries.`,
   );
-  console.log("Note: the demo user cannot log in until auth is added in phase 3.");
+  console.log(
+    passwordHash
+      ? `The demo user can log in with the password in DEMO_USER_PASSWORD (apps/api/.env).`
+      : "DEMO_USER_PASSWORD is not set: the demo user has no password and cannot log in.",
+  );
 }
 
 main()
