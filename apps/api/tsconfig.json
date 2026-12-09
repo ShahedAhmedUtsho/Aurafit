@@ -9,5 +9,5 @@
       "@aurafit/shared": ["../../packages/shared/src/index.ts"]
     }
   },
-  "include": ["src", "tests", "prisma", "prisma.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "prisma", "scripts", "prisma.config.ts", "vitest.config.ts"]
 }

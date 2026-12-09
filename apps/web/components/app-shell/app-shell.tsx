@@ -9,6 +9,8 @@ import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useMe } from "@/hooks/use-me";
 import { ADMIN_NAV, isActive, isTabActive, MAIN_NAV, SECONDARY_NAV, type NavItem } from "./nav";
+import { RestTimerBar } from "@/components/workout/rest-timer-bar";
+import { ResumeBanner } from "@/components/workout/resume-banner";
 import { UserMenu } from "./user-menu";
 
 function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
@@ -93,8 +95,13 @@ export function AppShell({ initialMe, children }: { initialMe: MeData; children:
       </header>
 
       <main id="main" className="px-4 pt-6 pb-28 md:ml-64 md:px-8 md:pt-10 md:pb-12">
-        <div className="mx-auto w-full max-w-5xl">{children}</div>
+        <div className="mx-auto w-full max-w-5xl">
+          <ResumeBanner />
+          {children}
+        </div>
       </main>
+
+      <RestTimerBar />
 
       {/* Mobile: bottom tab bar */}
       <nav

@@ -22,3 +22,20 @@ export const unitLabel = (unit: WeightUnit) => (unit === "KG" ? "kg" : "lb");
 export function formatWeight(kg: number, unit: WeightUnit): string {
   return `${fromKg(kg, unit)} ${unitLabel(unit)}`;
 }
+
+/**
+ * For the workout screen: kg to 2 decimals, lb to 1 (105.0 lb, not 105.01).
+ * Round-tripping a shown lb value through toKg gives the same value back.
+ */
+export function displayWeight(kg: number, unit: WeightUnit): number {
+  return unit === "KG" ? round2(kg) : Math.round((kg / KG_PER_LB) * 10) / 10;
+}
+
+const LB_STEPS = [1, 2.5, 5, 10, 25];
+
+/** The +/- step in the user's unit: the kg increment, or the nearest plate-friendly lb step. */
+export function weightStep(incrementKg: number, unit: WeightUnit): number {
+  if (unit === "KG") return incrementKg;
+  const lb = incrementKg / KG_PER_LB;
+  return LB_STEPS.reduce((best, s) => (Math.abs(s - lb) < Math.abs(best - lb) ? s : best));
+}
