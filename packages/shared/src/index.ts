@@ -28,3 +28,36 @@ export {
   type UserSettingsData,
   type UserStatus,
 } from "./auth.js";
+export { booleanQuery, idParamSchema, type IdParam } from "./common.js";
+export {
+  EQUIPMENT,
+  EXERCISE_SCOPES,
+  EXERCISE_TYPES,
+  exerciseCreateSchema,
+  exerciseListQuerySchema,
+  exerciseUpdateSchema,
+  MUSCLE_ROLES,
+  type Equipment,
+  type ExerciseCreateInput,
+  type ExerciseDto,
+  type ExerciseListQuery,
+  type ExerciseType,
+  type ExerciseUpdateInput,
+  type MuscleGroupDto,
+  type MuscleRole,
+} from "./exercises.js";
+export {
+  ROUTINE_MAX_EXERCISES,
+  routineCreateSchema,
+  routineExerciseInputSchema,
+  routineExercisesReplaceSchema,
+  routineListQuerySchema,
+  routineUpdateSchema,
+  type RoutineCreateInput,
+  type RoutineDto,
+  type RoutineExerciseDto,
+  type RoutineExerciseInput,
+  type RoutineExercisesReplaceInput,
+  type RoutineListQuery,
+  type RoutineUpdateInput,
+} from "./routines.js";

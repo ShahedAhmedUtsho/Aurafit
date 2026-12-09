@@ -105,3 +105,105 @@ Origin: {{origin}}
   "email": "demo@aurafit.local",
   "password": "PASTE_DEMO_USER_PASSWORD"
 }
+
+# ─── Exercises (sign in first) ──────────────────────────────────────────────
+
+### Muscle groups (ids for the muscleGroupId filter)
+GET {{baseUrl}}/api/v1/muscle-groups
+
+### Exercise library: search + filters (equipment, type, muscleGroupId, scope=all|shared|custom)
+GET {{baseUrl}}/api/v1/exercises?search=press&equipment=BARBELL&page=1&limit=20
+
+### One exercise
+GET {{baseUrl}}/api/v1/exercises/PASTE_EXERCISE_ID
+
+### Create a custom exercise (only you can see it)
+POST {{baseUrl}}/api/v1/exercises
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "name": "Landmine Press",
+  "type": "WEIGHT_REPS",
+  "equipment": "OTHER",
+  "instructions": "Press the end of the bar up and forward.",
+  "muscles": [{ "muscleGroupId": "PASTE_MUSCLE_GROUP_ID", "role": "PRIMARY" }]
+}
+
+### Edit my custom exercise (403 for shared exercises, 404 for other users' exercises)
+PATCH {{baseUrl}}/api/v1/exercises/PASTE_EXERCISE_ID
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "name": "Half-Kneeling Landmine Press" }
+
+### Delete my custom exercise (archived instead if any workout used it)
+DELETE {{baseUrl}}/api/v1/exercises/PASTE_EXERCISE_ID
+Origin: {{origin}}
+
+# ─── Routines ───────────────────────────────────────────────────────────────
+
+### My routines (add ?includeArchived=true to see archived ones)
+GET {{baseUrl}}/api/v1/routines
+
+### Starter templates
+GET {{baseUrl}}/api/v1/routines/templates
+
+### Copy a template into my routines
+POST {{baseUrl}}/api/v1/routines/templates/PASTE_TEMPLATE_ID/copy
+Origin: {{origin}}
+
+### Create a routine
+POST {{baseUrl}}/api/v1/routines
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "name": "Push Day",
+  "exercises": [
+    { "exerciseId": "PASTE_EXERCISE_ID", "targetSets": 3, "repMin": 6, "repMax": 10, "incrementKg": 2.5, "restSeconds": 150 }
+  ]
+}
+
+### Rename / notes / position
+PATCH {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "name": "Push Day A" }
+
+### Replace the ordered exercise list (array order = new order; one transaction)
+PUT {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID/exercises
+Content-Type: application/json
+Origin: {{origin}}
+
+{
+  "exercises": [
+    { "exerciseId": "PASTE_EXERCISE_ID", "targetSets": 3, "repMin": 8, "repMax": 12, "incrementKg": 2.5, "restSeconds": 90, "notes": "Pause at the bottom" }
+  ]
+}
+
+### Duplicate
+POST {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID/duplicate
+Origin: {{origin}}
+
+### Archive ("delete" never removes a routine; past workouts keep their link)
+DELETE {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID
+Origin: {{origin}}
+
+### Restore an archived routine
+POST {{baseUrl}}/api/v1/routines/PASTE_ROUTINE_ID/restore
+Origin: {{origin}}
+
+# ─── Admin only (403 for normal users) ──────────────────────────────────────
+
+### Create a shared exercise
+POST {{baseUrl}}/api/v1/admin/exercises
+Content-Type: application/json
+Origin: {{origin}}
+
+{ "name": "Hip Thrust Machine", "type": "WEIGHT_REPS", "equipment": "MACHINE" }
+
+### Archive / restore a shared exercise
+POST {{baseUrl}}/api/v1/admin/exercises/PASTE_EXERCISE_ID/archive
+Origin: {{origin}}
