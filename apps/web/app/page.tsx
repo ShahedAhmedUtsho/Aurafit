@@ -18,7 +18,7 @@ export default async function HomePage() {
         {health.ok ? (
           <p className="mt-1 text-lg font-semibold text-green-800">{health.data.message}</p>
         ) : (
-          <p className="mt-1 text-lg font-semibold text-red-800">API unreachable: {health.error}</p>
+          <p className="mt-1 text-lg font-semibold text-red-800">{health.error}</p>
         )}
       </section>
     </main>

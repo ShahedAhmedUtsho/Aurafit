@@ -4,7 +4,10 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@aurafit/shared": ["../../packages/shared/src/index.ts"]
+    }
   },
-  "include": ["src", "prisma", "prisma.config.ts"]
+  "include": ["src", "tests", "prisma", "prisma.config.ts", "vitest.config.ts"]
 }

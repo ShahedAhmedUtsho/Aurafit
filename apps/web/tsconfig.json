@@ -8,9 +8,14 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [{ "name": "next" }],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@aurafit/shared": ["../../packages/shared/src/index.ts"]
     }
   },
   "include": [

@@ -1,12 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
+import { env } from "../config/env.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_URL is not set. Copy apps/api/.env.example to apps/api/.env.");
-  }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
 }
 
 // One shared client per process. Cached on globalThis so dev reloads that
@@ -15,4 +12,4 @@ const globalForPrisma = globalThis as typeof globalThis & { prisma?: PrismaClien
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+if (env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;

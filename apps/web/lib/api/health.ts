@@ -11,8 +11,9 @@ export async function getApiHealth(): Promise<HealthResult> {
       cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return { ok: false, error: `API responded with ${res.status}` };
-    return { ok: true, data: (await res.json()) as HealthResponse };
+    const body = (await res.json().catch(() => null)) as HealthResponse | null;
+    if (res.ok && body?.success) return { ok: true, data: body };
+    return { ok: false, error: body?.message ?? `API responded with ${res.status}` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Unknown error" };
   }
